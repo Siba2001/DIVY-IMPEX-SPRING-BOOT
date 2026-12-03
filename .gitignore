@@ -21,6 +21,7 @@ backend-spring/src/main/resources/application-local.yml
 
 # Logs
 logs
+backend-spring/logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
