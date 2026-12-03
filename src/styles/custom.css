@@ -1,0 +1,1887 @@
+/* DIVY IMPEX - Custom Luxury Diamond Design System */
+
+:root {
+  --primary-navy: #0A192F;
+  --primary-navy-light: #112240;
+  --accent-gold: #D4AF37;
+  --accent-gold-hover: #B89628;
+  --accent-blue: #0284C7;
+  --bg-light: #F8FAFC;
+  --bg-card: #FFFFFF;
+  --border-color: #E2E8F0;
+  --text-dark: #0F172A;
+  --text-muted: #64748B;
+  --font-heading: 'Outfit', -apple-system, sans-serif;
+  --font-body: 'Inter', -apple-system, sans-serif;
+
+  /* Status Colors */
+  --status-received-bg: #E0F2FE;
+  --status-received-text: #0369A1;
+  --status-assigned-bg: #F1F5F9;
+  --status-assigned-text: #475569;
+  --status-in-progress-bg: #FEF3C7;
+  --status-in-progress-text: #B45309;
+  --status-work-completed-bg: #EEF2FF;
+  --status-work-completed-text: #4338CA;
+  --status-deposited-bg: #F3E8FF;
+  --status-deposited-text: #7E22CE;
+  --status-verified-bg: #CCFBF1;
+  --status-verified-text: #0F766E;
+  --status-completed-bg: #DCFCE7;
+  --status-completed-text: #15803D;
+  --status-rework-bg: #FFE4E6;
+  --status-rework-text: #BE123C;
+}
+
+body {
+  font-family: var(--font-body);
+  background-color: var(--bg-light);
+  color: var(--text-dark);
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-heading {
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Diamond Pattern Subtle Accents */
+.bg-diamond-pattern {
+  background-color: var(--primary-navy);
+  background-image: radial-gradient(rgba(212, 175, 55, 0.12) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+.gold-gradient-text {
+  background: linear-gradient(135deg, #FDE68A 0%, #D4AF37 50%, #9A7B1C 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gold-border {
+  border-color: rgba(212, 175, 55, 0.3) !important;
+}
+
+/* Header Public */
+.public-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 1040;
+  background: rgba(10, 25, 47, 0.94) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s ease;
+}
+
+.public-navbar .nav-link {
+  color: #CBD5E1;
+  font-weight: 500;
+  padding: 0.5rem 1rem;
+  transition: color 0.2s;
+}
+
+.public-navbar .nav-link:hover,
+.public-navbar .nav-link.active {
+  color: #FFFFFF;
+}
+
+/* ==========================================================================
+   THEME-BASED DARK LUXURY BUTTON SYSTEM - DIVY IMPEX
+   Signature Midnight Navy (#0A192F) with Diamond Gold Accent (#D4AF37)
+   ========================================================================== */
+
+/* Base Button: Clean, modern enterprise styling */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.875rem;
+  border-radius: 8px;
+  padding: 0.55rem 1.25rem;
+  transition: all 0.15s ease-in-out;
+  cursor: pointer;
+  user-select: none;
+  vertical-align: middle;
+  text-decoration: none;
+  line-height: 1.4;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+.btn:disabled,
+.btn.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Professional Modern Border Radius (Clean 8px instead of oversized pills) */
+.btn.rounded-pill {
+  border-radius: 8px !important;
+}
+
+.btn.btn-sm.rounded-pill,
+.btn.btn-compact-sm.rounded-pill {
+  border-radius: 6px !important;
+}
+
+/* 1. Signature Dark Theme Button (.btn-gold & .btn-navy-gold)
+   Deep Midnight Navy (#0A192F) with refined Diamond Gold border (#D4AF37) */
+.btn-gold,
+.btn-navy-gold {
+  background-color: var(--primary-navy) !important;
+  color: #FFFFFF !important;
+  font-weight: 600;
+  border: 1px solid rgba(212, 175, 55, 0.55) !important;
+  box-shadow: 0 1px 3px rgba(10, 25, 47, 0.12), 0 1px 2px rgba(10, 25, 47, 0.08);
+  white-space: nowrap;
+}
+
+.btn-gold svg,
+.btn-navy-gold svg {
+  color: var(--accent-gold) !important;
+}
+
+.btn-gold:hover,
+.btn-navy-gold:hover {
+  background-color: var(--primary-navy-light) !important;
+  border-color: var(--accent-gold) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 12px rgba(10, 25, 47, 0.22);
+}
+
+.btn-gold:active,
+.btn-navy-gold:active {
+  background-color: #061120 !important;
+  border-color: var(--accent-gold-hover) !important;
+}
+
+/* 2. Solid Obsidian Navy (.btn-navy) - Corporate Deep Navy */
+.btn-navy {
+  background-color: var(--primary-navy) !important;
+  color: #FFFFFF !important;
+  font-weight: 500;
+  border: 1px solid #1A2E4C !important;
+  box-shadow: 0 1px 3px rgba(10, 25, 47, 0.12);
+  white-space: nowrap;
+}
+
+.btn-navy:hover {
+  background-color: var(--primary-navy-light) !important;
+  border-color: #243B61 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 12px rgba(10, 25, 47, 0.2);
+}
+
+.btn-navy:active {
+  background-color: #061120 !important;
+}
+
+/* 3. Navy Outline Button (.btn-outline-navy) */
+.btn-outline-navy {
+  background-color: #FFFFFF;
+  border: 1.5px solid var(--primary-navy);
+  color: var(--primary-navy);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.btn-outline-navy:hover {
+  background-color: var(--primary-navy);
+  border-color: var(--primary-navy);
+  color: #FFFFFF;
+}
+
+/* 4. Sapphire Blue Primary Outline (.btn-outline-primary) */
+.btn-outline-primary {
+  background-color: #FFFFFF;
+  border: 1px solid #0284C7;
+  color: #0284C7;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.btn-outline-primary:hover {
+  background-color: #0284C7;
+  border-color: #0284C7;
+  color: #FFFFFF;
+}
+
+/* 5. Slate Outline (.btn-outline-secondary) */
+.btn-outline-secondary {
+  background-color: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  color: #475569;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.btn-outline-secondary:hover {
+  background-color: #F8FAFC;
+  border-color: #94A3B8;
+  color: var(--primary-navy);
+}
+
+/* 6. Clean Light Border (.btn-light.border) */
+.btn-light.border {
+  background-color: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #334155 !important;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.btn-light.border:hover {
+  background-color: #F8FAFC !important;
+  border-color: #94A3B8 !important;
+  color: var(--primary-navy) !important;
+}
+
+/* 7. Crimson Danger (.btn-danger, .btn-outline-danger) */
+.btn-danger {
+  background-color: #DC2626;
+  border: 1px solid #B91C1C;
+  color: #FFFFFF !important;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.btn-danger:hover {
+  background-color: #B91C1C;
+  border-color: #991B1B;
+  color: #FFFFFF !important;
+}
+
+.btn-outline-danger {
+  background-color: #FFFFFF;
+  border: 1px solid #DC2626;
+  color: #DC2626;
+  font-weight: 500;
+}
+
+.btn-outline-danger:hover {
+  background-color: #DC2626;
+  border-color: #DC2626;
+  color: #FFFFFF;
+}
+
+/* 8. Emerald Success (.btn-success, .btn-outline-success) */
+.btn-success {
+  background-color: #059669;
+  border: 1px solid #047857;
+  color: #FFFFFF !important;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.btn-success:hover {
+  background-color: #047857;
+  border-color: #065F46;
+  color: #FFFFFF !important;
+}
+
+.btn-outline-success {
+  background-color: #FFFFFF;
+  border: 1px solid #059669;
+  color: #059669;
+  font-weight: 500;
+}
+
+.btn-outline-success:hover {
+  background-color: #059669;
+  border-color: #059669;
+  color: #FFFFFF;
+}
+
+/* 9. Amber Warning (.btn-warning, .btn-outline-warning) */
+.btn-warning {
+  background-color: #D97706;
+  border: 1px solid #B45309;
+  color: #FFFFFF !important;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.btn-warning:hover {
+  background-color: #B45309;
+  border-color: #92400E;
+  color: #FFFFFF !important;
+}
+
+.btn-outline-warning {
+  background-color: #FFFFFF;
+  border: 1px solid #D97706;
+  color: #B45309;
+  font-weight: 500;
+}
+
+.btn-outline-warning:hover {
+  background-color: #D97706;
+  border-color: #D97706;
+  color: #FFFFFF;
+}
+
+/* 10. Circular Action Icon Buttons (.btn.rounded-circle) */
+.btn.rounded-circle {
+  width: 32px !important;
+  height: 32px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 50% !important;
+}
+
+/* 11. Compact Table Buttons (.btn-compact-sm) */
+.btn-compact-sm {
+  font-size: 0.8125rem !important;
+  padding: 0.3rem 0.65rem !important;
+  border-radius: 6px !important;
+  line-height: 1.3 !important;
+  font-weight: 500 !important;
+  white-space: nowrap !important;
+}
+
+/* 12. Size Modifiers */
+.btn-sm {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8125rem;
+  border-radius: 6px;
+}
+
+.btn-lg {
+  padding: 0.7rem 1.5rem;
+  font-size: 0.95rem;
+  border-radius: 8px;
+}
+
+.text-navy {
+  color: #0A192F !important;
+}
+
+.bg-navy {
+  background-color: #0A192F !important;
+}
+
+/* Dashboard Layout */
+.app-container {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 260px;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  background: var(--primary-navy);
+  color: #E2E8F0;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  transition: width 0.3s ease;
+  z-index: 1040;
+}
+
+.sidebar.collapsed {
+  width: 72px;
+}
+
+.sidebar-section-title {
+  padding: 0.75rem 1.15rem 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+
+.sidebar-section-divider {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 0.5rem 0.75rem;
+}
+
+.sidebar .nav-link {
+  color: #94A3B8;
+  display: flex;
+  align-items: center;
+  padding: 0.62rem 1rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  border-radius: 8px;
+  margin: 0.12rem 0.65rem;
+  border: 1px solid transparent;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sidebar .nav-link:hover {
+  color: #F8FAFC;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sidebar .nav-link.active {
+  color: #F5D466;
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.08);
+}
+
+.sidebar .nav-link svg {
+  margin-right: 0.75rem;
+  flex-shrink: 0;
+}
+
+.sidebar.collapsed .nav-link svg {
+  margin-right: 0;
+}
+
+/* Live & Active Nav Pill Badges */
+.nav-badge-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #38BDF8;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 12px;
+  padding: 0.12rem 0.45rem;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+.nav-badge-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: #38BDF8;
+  box-shadow: 0 0 6px #38BDF8;
+  display: inline-block;
+}
+
+.main-wrapper {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background-color: #F8FAFC;
+}
+
+.topbar {
+  height: 64px;
+  background: #FFFFFF;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.5rem;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+
+.content-body {
+  padding: 1.5rem;
+  flex-grow: 1;
+}
+
+/* Custom Cards Baseline */
+.card-custom,
+.card {
+  position: relative;
+  background: #FFFFFF;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+}
+
+/* Stat KPI Cards Baseline */
+.stat-kpi-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: #FFFFFF;
+  padding: 0.75rem 1rem;
+}
+
+/* =========================================================================
+   ANIMATIONS POLICY:
+   Moving / lift animations are ONLY applied on the Dashboard and Stock overview page (.page-animated).
+   On all Form pages, Report pages, and Data tables (.page-static), elements remain solid & static.
+   ========================================================================= */
+
+/* Moving Animations - ONLY ON DASHBOARD & STOCK OVERVIEW (Excluded for .card-static) */
+.page-animated .card-custom:not(.card-static),
+.page-animated .card:not(.card-static) {
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.35s ease;
+  will-change: transform, box-shadow;
+}
+
+.page-animated .card-custom:not(.card-static):hover,
+.page-animated .card:not(.card-static):hover {
+  transform: translateY(-6px);
+  box-shadow: 0 16px 32px -8px rgba(10, 25, 47, 0.12), 0 4px 16px -2px rgba(212, 175, 55, 0.2) !important;
+  border-color: rgba(212, 175, 55, 0.45) !important;
+}
+
+.page-animated .stat-kpi-card {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease;
+  will-change: transform, box-shadow;
+}
+
+.page-animated .stat-kpi-card:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 10px 24px -4px rgba(10, 25, 47, 0.1) !important;
+  border-color: rgba(212, 175, 55, 0.45) !important;
+}
+
+.page-animated .card-custom:hover .bg-navy svg,
+.page-animated .card:hover .bg-navy svg,
+.page-animated .stat-kpi-card:hover svg {
+  transform: scale(1.15) rotate(-3deg);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.page-animated .card-custom .bg-navy svg,
+.page-animated .card .bg-navy svg,
+.page-animated .stat-kpi-card svg {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.page-animated .card-custom:hover .display-6.text-muted,
+.page-animated .card:hover .display-6.text-muted {
+  color: var(--accent-gold) !important;
+  opacity: 0.55 !important;
+  transition: all 0.3s ease;
+}
+
+/* Disabled Moving Animations for Static Cards, All Form Pages, Report Pages, and Modals */
+.card-static,
+.card-static:hover,
+.page-animated .card-static,
+.page-animated .card-static:hover,
+.page-animated .card-custom.card-static,
+.page-animated .card-custom.card-static:hover,
+.page-static .card-custom,
+.page-static .card,
+.page-static .stat-kpi-card,
+.modal-dialog:not(.modal-animate-dialog),
+.modal-content:not(.modal-animate-card) {
+  transform: none !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+.card-static:hover,
+.page-animated .card-static:hover,
+.page-animated .card-custom.card-static:hover,
+.page-static .card-custom:hover,
+.page-static .card:hover,
+.page-static .stat-kpi-card:hover {
+  transform: none !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04) !important;
+  border-color: var(--border-color) !important;
+}
+
+.page-static .card-custom:hover .bg-navy svg,
+.page-static .card:hover .bg-navy svg,
+.page-static .stat-kpi-card:hover svg {
+  transform: none !important;
+}
+
+.stat-kpi-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+}
+
+.stat-kpi-card.kpi-total::after {
+  background-color: #3B82F6;
+}
+
+.stat-kpi-card.kpi-diamonds::after {
+  background-color: #D4AF37;
+}
+
+.stat-kpi-card.kpi-received::after {
+  background-color: #0284C7;
+}
+
+.stat-kpi-card.kpi-pending::after {
+  background-color: #F59E0B;
+}
+
+.stat-kpi-card.kpi-production::after {
+  background-color: #6366F1;
+}
+
+.stat-kpi-card.kpi-completed::after {
+  background-color: #10B981;
+}
+
+.stat-kpi-card.kpi-deposited::after {
+  background-color: #8B5CF6;
+}
+
+.stat-kpi-card.kpi-verified::after {
+  background-color: #14B8A6;
+}
+
+/* Status Badges */
+.badge-status {
+  padding: 0.3em 0.7em;
+  font-size: 0.74rem;
+  font-weight: 600;
+  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.btn-compact-sm {
+  font-size: 0.8125rem !important;
+  padding: 0.35rem 0.85rem !important;
+  white-space: nowrap !important;
+  line-height: 1.35 !important;
+  font-weight: 600 !important;
+}
+
+.badge-status-RECEIVED {
+  background-color: var(--status-received-bg);
+  color: var(--status-received-text);
+}
+
+.badge-status-ASSIGNED {
+  background-color: var(--status-assigned-bg);
+  color: var(--status-assigned-text);
+}
+
+.badge-status-IN_PROGRESS,
+.badge-status-IN-PROGRESS {
+  background-color: var(--status-in-progress-bg);
+  color: var(--status-in-progress-text);
+}
+
+.badge-status-WORK_COMPLETED,
+.badge-status-WORK-COMPLETED {
+  background-color: var(--status-work-completed-bg);
+  color: var(--status-work-completed-text);
+}
+
+.badge-status-DEPOSITED {
+  background-color: var(--status-deposited-bg);
+  color: var(--status-deposited-text);
+}
+
+.badge-status-VERIFIED {
+  background-color: var(--status-verified-bg);
+  color: var(--status-verified-text);
+}
+
+.badge-status-COMPLETED {
+  background-color: var(--status-completed-bg);
+  color: var(--status-completed-text);
+}
+
+.badge-status-REWORK {
+  background-color: var(--status-rework-bg);
+  color: var(--status-rework-text);
+}
+
+.badge-status-RETURNED,
+.badge-status-SUBMITTED_TO_COMPANY,
+.badge-status-DISPATCHED {
+  background-color: #E0E7FF;
+  color: #3730A3;
+  border: 1px solid #C7D2FE;
+}
+
+.badge-status-WORKER_RETURN,
+.badge-status-WORKER-RETURN {
+  background-color: #FFF7ED;
+  color: #C2410C;
+  border: 1px solid #FED7AA;
+}
+
+/* Uniform Single-Row KPI Grid for Company Details & Compact Stock Grid */
+.company-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+@media (min-width: 768px) {
+  .company-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .company-kpi-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+.stock-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+@media (min-width: 576px) {
+  .stock-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 992px) {
+  .stock-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .stock-kpi-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* Table Styling */
+.table-custom {
+  width: 100%;
+  margin-bottom: 0;
+}
+
+.table-custom th {
+  background-color: #F8FAFC;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border-color);
+  padding: 0.6rem 0.5rem;
+}
+
+.table-custom td {
+  padding: 0.6rem 0.5rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 0.84rem;
+}
+
+.table-custom tbody tr:hover {
+  background-color: #F1F5F9;
+}
+
+/* Sticky First Column for Wide Tables on Responsive/Mobile Screens ONLY (<992px) */
+@media (max-width: 991.98px) {
+
+  .table-sticky-first th:first-child,
+  .table-sticky-first td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 5;
+    background-color: #FFFFFF;
+    box-shadow: 2px 0 6px -2px rgba(0, 0, 0, 0.1);
+  }
+
+  .table-sticky-first thead th:first-child {
+    background-color: #F8FAFC;
+    z-index: 6;
+  }
+
+  .table-sticky-first tbody tr:hover td:first-child {
+    background-color: #F1F5F9;
+  }
+}
+
+
+/* Timeline Vertical */
+.timeline {
+  position: relative;
+  padding-left: 1.5rem;
+  margin-left: 0.5rem;
+  border-left: 2px solid #E2E8F0;
+}
+
+.timeline-item {
+  position: relative;
+  margin-bottom: 1.5rem;
+}
+
+.timeline-item:last-child {
+  margin-bottom: 0;
+}
+
+.timeline-dot {
+  position: absolute;
+  left: -2.05rem;
+  top: 0.2rem;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--primary-navy);
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 0 0 2px var(--accent-gold);
+}
+
+/* Form Styles */
+.form-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 0.35rem;
+}
+
+.form-control,
+.form-select {
+  border-color: #CBD5E1;
+  font-size: 0.9rem;
+  border-radius: 8px;
+  padding: 0.55rem 0.85rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
+}
+
+/* ==========================================================================
+   RESPONSIVE SYSTEM — ALL BREAKPOINTS
+   XS: <375px | SM: 375-575px | MD: 576-767px | LG: 768-991px | XL: 992-1199px | XXL: 1200px+
+   ========================================================================== */
+
+html,
+body {
+  max-width: 100vw;
+  overflow-x: clip;
+}
+
+/* Touch momentum scrolling for tables on iOS & Android */
+.table-responsive {
+  -webkit-overflow-scrolling: touch;
+  border-radius: 8px;
+}
+
+/* Prevent auto-zoom on iOS inputs */
+@media (max-width: 767.98px) {
+
+  input[type="text"],
+  input[type="password"],
+  input[type="email"],
+  input[type="number"],
+  input[type="search"],
+  input[type="date"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* ==========================================================================
+   DESKTOP & LAPTOP (>=992px)
+   ========================================================================== */
+@media (min-width: 992px) {
+  .sidebar-backdrop {
+    display: none !important;
+  }
+
+  .content-body {
+    padding: 1.5rem;
+  }
+
+  .topbar {
+    padding: 0 1.5rem;
+    height: 64px;
+  }
+
+  /* Desktop tables: ensure table fits 100% of container without triggering horizontal scrollbar */
+  .table-custom {
+    width: 100% !important;
+    table-layout: auto;
+  }
+
+  .table-custom th {
+    padding: 0.55rem 0.45rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .table-custom td {
+    padding: 0.55rem 0.45rem;
+    font-size: 0.82rem;
+  }
+
+  /* Unpin sticky first column on desktop so table uses natural auto-layout */
+  .table-sticky-first th:first-child,
+  .table-sticky-first td:first-child {
+    position: static !important;
+    box-shadow: none !important;
+  }
+}
+
+/* ==========================================================================
+   TABLET & MOBILE SIDEBAR (<992px) — Off-canvas sidebar drawer
+   ========================================================================== */
+@media (max-width: 991.98px) {
+  .public-navbar .navbar-collapse {
+    background: rgba(10, 25, 47, 0.98);
+    backdrop-filter: blur(12px);
+    padding: 1.25rem;
+    border-radius: 12px;
+    margin-top: 0.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  }
+
+  .public-navbar .nav-link {
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .public-navbar .nav-link:last-child {
+    border-bottom: none;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 275px !important;
+    transform: translateX(-100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1060;
+    box-shadow: 4px 0 25px rgba(0, 0, 0, 0.5);
+  }
+
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(7, 18, 36, 0.65);
+    backdrop-filter: blur(4px);
+    z-index: 1055;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+
+  .sidebar-backdrop.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .topbar {
+    padding: 0 1rem;
+    height: 58px;
+  }
+
+  .content-body {
+    padding: 1rem;
+  }
+
+  .table-responsive {
+    overflow-x: auto;
+  }
+
+  .modal-dialog {
+    margin: 0.5rem;
+    max-width: calc(100vw - 1rem) !important;
+  }
+}
+
+/* ==========================================================================
+   TABLET (768px-991px)
+   ========================================================================== */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .content-body {
+    padding: 1.25rem;
+  }
+
+  .topbar {
+    height: 60px;
+    padding: 0 1.25rem;
+  }
+}
+
+/* ==========================================================================
+   MOBILE (<768px)
+   ========================================================================== */
+@media (max-width: 767.98px) {
+  .content-body {
+    padding: 0.85rem;
+  }
+
+  .topbar {
+    height: 56px;
+    padding: 0 0.85rem;
+  }
+
+  .modal-dialog {
+    margin: 0;
+    max-width: 100vw !important;
+  }
+
+  .modal-content {
+    border-radius: 16px 16px 0 0;
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+
+  .card-custom,
+  .card {
+    border-radius: 12px;
+  }
+
+  .stat-kpi-card {
+    padding: 0.85rem !important;
+    border-radius: 10px;
+  }
+
+  .table-custom th,
+  .table-custom td {
+    padding: 0.6rem 0.75rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .topbar h4,
+  .topbar h5 {
+    font-size: 0.95rem !important;
+    max-width: 160px !important;
+  }
+
+  .topbar form.d-none.d-md-block {
+    display: none !important;
+  }
+
+  .btn {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.82rem;
+  }
+
+  .btn-sm {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.78rem;
+  }
+
+  .row.g-4 {
+    --bs-gutter-x: 0.75rem;
+    --bs-gutter-y: 0.75rem;
+  }
+
+  .row.g-3 {
+    --bs-gutter-x: 0.6rem;
+    --bs-gutter-y: 0.6rem;
+  }
+
+  .row.g-2 {
+    --bs-gutter-x: 0.5rem;
+    --bs-gutter-y: 0.5rem;
+  }
+
+  .display-3 {
+    font-size: 2rem !important;
+  }
+
+  .display-4 {
+    font-size: 1.75rem !important;
+  }
+
+  .display-5 {
+    font-size: 1.5rem !important;
+  }
+
+  .display-6 {
+    font-size: 1.25rem !important;
+  }
+
+  .alert.d-flex {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .alert .btn {
+    align-self: flex-start;
+  }
+}
+
+/* ==========================================================================
+   SMALL PHONE (< 576px)
+   ========================================================================== */
+@media (max-width: 575.98px) {
+  .content-body {
+    padding: 0.75rem;
+  }
+
+  .topbar {
+    padding: 0 0.75rem;
+    height: 52px;
+  }
+
+  .topbar h4,
+  .topbar h5 {
+    font-size: 0.88rem !important;
+    max-width: 120px !important;
+  }
+
+  .stat-kpi-card {
+    padding: 0.7rem 0.8rem !important;
+  }
+
+  h1,
+  .h1 {
+    font-size: 1.4rem !important;
+  }
+
+  h2,
+  .h2 {
+    font-size: 1.2rem !important;
+  }
+
+  h3,
+  .h3 {
+    font-size: 1.1rem !important;
+  }
+
+  h4,
+  .h4 {
+    font-size: 1rem !important;
+  }
+
+  h5,
+  h6,
+  .h5,
+  .h6 {
+    font-size: 0.9rem !important;
+  }
+
+  .table-custom th,
+  .table-custom td {
+    padding: 0.55rem 0.6rem;
+    font-size: 0.75rem;
+  }
+
+  .btn {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8rem;
+  }
+
+  .btn-sm {
+    padding: 0.28rem 0.55rem;
+    font-size: 0.75rem;
+  }
+
+  .btn-lg {
+    padding: 0.65rem 1.1rem !important;
+    font-size: 0.88rem !important;
+  }
+
+  .modal-dialog {
+    margin: 0 !important;
+    max-width: 100vw !important;
+  }
+
+  .modal-content {
+    border-radius: 14px 14px 0 0;
+    max-height: 95vh;
+    overflow-y: auto;
+  }
+
+  .alert {
+    padding: 0.75rem 0.85rem;
+    font-size: 0.82rem;
+  }
+
+  .form-label {
+    font-size: 0.78rem;
+  }
+
+  .form-control,
+  .form-select {
+    padding: 0.45rem 0.7rem;
+  }
+
+  .badge {
+    font-size: 0.65rem !important;
+  }
+
+  .badge-status {
+    font-size: 0.68rem !important;
+  }
+
+  .gap-3 {
+    gap: 0.5rem !important;
+  }
+
+  .gap-4 {
+    gap: 0.75rem !important;
+  }
+
+  .card-custom,
+  .card {
+    padding: 0.75rem !important;
+  }
+}
+
+/* ==========================================================================
+   EXTRA SMALL (< 375px) — iPhone 4/5/SE, old Androids
+   ========================================================================== */
+@media (max-width: 374.98px) {
+  .content-body {
+    padding: 0.6rem;
+  }
+
+  .topbar {
+    padding: 0 0.6rem;
+    height: 50px;
+  }
+
+  .topbar h4,
+  .topbar h5 {
+    font-size: 0.82rem !important;
+    max-width: 100px !important;
+  }
+
+  .stat-kpi-card {
+    padding: 0.65rem !important;
+  }
+
+  h1,
+  .h1 {
+    font-size: 1.2rem !important;
+  }
+
+  h4,
+  .h4 {
+    font-size: 0.9rem !important;
+  }
+
+  h5,
+  h6 {
+    font-size: 0.82rem !important;
+  }
+
+  .btn {
+    font-size: 0.78rem;
+  }
+
+  .btn-sm {
+    font-size: 0.72rem;
+    padding: 0.25rem 0.5rem;
+  }
+}
+
+/* ==========================================================================
+   LARGE DESKTOP (>= 1400px)
+   ========================================================================== */
+@media (min-width: 1400px) {
+  .content-body {
+    padding: 2rem;
+  }
+
+  .topbar {
+    height: 68px;
+    padding: 0 2rem;
+  }
+
+  .stat-kpi-card {
+    padding: 1.1rem 1.25rem;
+  }
+}
+
+/* ==========================================================================
+   PRINT
+   ========================================================================== */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm 8mm 8mm 8mm;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  .sidebar,
+  .topbar,
+  .btn-print-hide,
+  .nav,
+  footer,
+  .sidebar-backdrop {
+    display: none !important;
+  }
+
+  .main-wrapper {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  .content-body {
+    padding: 0 !important;
+  }
+
+  .card-custom {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Official PDF Executive Header Banner (matching Excel design) */
+  .print-official-banner {
+    display: block !important;
+    margin-bottom: 10px !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 4px !important;
+    overflow: hidden !important;
+    page-break-after: avoid;
+  }
+
+  .print-banner-title {
+    background-color: #0A192F !important;
+    color: #FFFFFF !important;
+    font-size: 13pt !important;
+    font-weight: bold !important;
+    text-align: center !important;
+    padding: 7px 12px !important;
+    letter-spacing: 0.03em !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-banner-meta {
+    background-color: #F1F5F9 !important;
+    color: #334155 !important;
+    font-size: 8.5pt !important;
+    font-weight: 600 !important;
+    padding: 5px 12px !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 16px !important;
+    border-bottom: 1px solid #E2E8F0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-banner-filters {
+    background-color: #F8FAFC !important;
+    color: #475569 !important;
+    font-size: 8pt !important;
+    padding: 4px 12px !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Official Table Print Styling (Royal Blue Headers + Clear Borders) */
+  .table-custom,
+  table.table-bordered {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  .table-custom th,
+  table.table-bordered thead th {
+    background-color: #1E40AF !important;
+    color: #FFFFFF !important;
+    font-size: 8pt !important;
+    font-weight: bold !important;
+    text-align: center !important;
+    padding: 5px 6px !important;
+    border: 1px solid #0F172A !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .table-custom td,
+  table.table-bordered tbody td {
+    font-size: 7.8pt !important;
+    padding: 4px 6px !important;
+    border: 1px solid #CBD5E1 !important;
+  }
+
+  /* Grand Total Footer Row in Print */
+  .table-custom tfoot tr,
+  table.table-bordered tfoot tr {
+    background-color: #F1F5F9 !important;
+    color: #0A192F !important;
+    font-weight: bold !important;
+    border-top: 2px solid #0A192F !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .badge-status {
+    font-size: 0.65rem !important;
+  }
+}
+
+/* =========================================================================
+   Smooth Top-Center to Middle-Center Modal Animations
+   ========================================================================= */
+@keyframes modalSlideDownTopCenter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -90px, 0) scale(0.95);
+  }
+
+  60% {
+    opacity: 0.95;
+    transform: translate3d(0, 8px, 0) scale(1.008);
+  }
+
+  80% {
+    transform: translate3d(0, -3px, 0) scale(0.998);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes modalFadeInBackdrop {
+  0% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+.modal-animate-backdrop {
+  animation: modalFadeInBackdrop 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+
+.modal-animate-dialog {
+  animation: modalSlideDownTopCenter 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+  will-change: transform, opacity;
+}
+
+/* =========================================================================
+   Professional Form Input Placeholder Styling
+   (Prevents placeholder from inheriting fw-bold / fw-semibold from inputs)
+   ========================================================================= */
+input::placeholder,
+textarea::placeholder,
+.form-control::placeholder {
+  font-weight: 400 !important;
+  color: #94A3B8 !important;
+  /* Elegant subtle slate-400 */
+  opacity: 0.85 !important;
+  letter-spacing: normal !important;
+}
+
+/* Webkit vendor prefix */
+input::-webkit-input-placeholder,
+textarea::-webkit-input-placeholder,
+.form-control::-webkit-input-placeholder {
+  font-weight: 400 !important;
+  color: #94A3B8 !important;
+  opacity: 0.85 !important;
+  letter-spacing: normal !important;
+}
+
+/* Firefox vendor prefix */
+input::-moz-placeholder,
+textarea::-moz-placeholder,
+.form-control::-moz-placeholder {
+  font-weight: 400 !important;
+  color: #94A3B8 !important;
+  opacity: 0.85 !important;
+  letter-spacing: normal !important;
+}
+
+/* Microsoft Edge / IE */
+input:-ms-input-placeholder,
+textarea:-ms-input-placeholder,
+.form-control:-ms-input-placeholder {
+  font-weight: 400 !important;
+  color: #94A3B8 !important;
+  opacity: 0.85 !important;
+  letter-spacing: normal !important;
+}
+
+/* =========================================================================
+   Prevent Bootstrap .is-invalid Background SVG from Overlapping Action Buttons
+   ========================================================================= */
+.form-control.is-invalid.no-feedback-icon,
+.position-relative>.form-control.is-invalid {
+  background-image: none !important;
+  padding-right: 2.75rem !important;
+}
+
+/* =========================================================================
+   Luxury Diamond Interactive Animations (Cardbox & Image Area Effects)
+   ========================================================================= */
+
+/* Shimmer Light Reflection Sweep Animation for Image Areas */
+.shimmer-glow-wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.shimmer-glow-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0) 25%,
+    rgba(255, 255, 255, 0.45) 50%,
+    rgba(255, 255, 255, 0) 75%,
+    transparent 100%
+  );
+  transform: skewX(-22deg);
+  pointer-events: none;
+  z-index: 2;
+  transition: none;
+}
+
+/* On hover, the glistening diamond light sweep glides smoothly across */
+.shimmer-glow-wrap:hover::after,
+.card-hover-box:hover .shimmer-glow-wrap::after,
+.diamond-showcase-card:hover .shimmer-glow-wrap::after,
+.craft-card-box:hover .shimmer-glow-wrap::after {
+  left: 170%;
+  transition: left 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Card Zoomable Image */
+.zoom-img {
+  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1), filter 0.7s ease;
+  will-change: transform;
+}
+
+.card-hover-box:hover .zoom-img,
+.shimmer-glow-wrap:hover .zoom-img,
+.zoom-img-wrap:hover .zoom-img,
+.diamond-showcase-card:hover .zoom-img,
+.craft-card-box:hover .zoom-img {
+  transform: scale(1.09);
+  filter: brightness(1.05) contrast(1.02);
+}
+
+/* 1. Manufacturing 6-Step Process Cards */
+.process-step-card {
+  position: relative;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid #E2E8F0;
+  padding: 1.75rem;
+  transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.38s ease, border-color 0.38s ease;
+  overflow: hidden;
+  box-shadow: 0 4px 15px -3px rgba(10, 25, 47, 0.05);
+  cursor: pointer;
+}
+
+/* Top decorative gold line on hover */
+.process-step-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0%;
+  height: 3px;
+  background: linear-gradient(90deg, #FDE68A 0%, #D4AF37 50%, #B89628 100%);
+  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 2;
+}
+
+.process-step-card:hover {
+  transform: translateY(-8px) scale(1.01);
+  border-color: rgba(212, 175, 55, 0.45);
+  box-shadow: 0 20px 35px -8px rgba(10, 25, 47, 0.12), 0 0 25px rgba(212, 175, 55, 0.15);
+}
+
+.process-step-card:hover::before {
+  width: 100%;
+}
+
+/* Icon Box Animation */
+.process-icon-box {
+  background-color: #0A192F;
+  color: #D4AF37;
+  border-radius: 14px;
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.4s ease, background-color 0.3s ease;
+}
+
+.process-step-card:hover .process-icon-box {
+  transform: scale(1.12) rotate(6deg);
+  background-color: #112240;
+  box-shadow: 0 8px 20px rgba(212, 175, 55, 0.35);
+}
+
+/* Step Number Effect */
+.process-step-num {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  color: #94A3B8;
+  opacity: 0.28;
+  transition: transform 0.35s ease, opacity 0.35s ease, color 0.35s ease;
+  user-select: none;
+}
+
+.process-step-card:hover .process-step-num {
+  opacity: 0.85;
+  color: #D4AF37;
+  transform: scale(1.15) translateX(-2px);
+}
+
+.process-step-card:hover h5 {
+  color: #0A192F;
+}
+
+/* 2. About Our Craft - 4-Box Collage Animation */
+.craft-collage-col-1 {
+  animation: floatSubtle1 6s ease-in-out infinite alternate;
+}
+
+.craft-collage-col-2 {
+  animation: floatSubtle2 6s ease-in-out infinite alternate 1.2s;
+}
+
+.craft-collage-col-1:hover,
+.craft-collage-col-2:hover {
+  animation-play-state: paused;
+}
+
+@keyframes floatSubtle1 {
+  0% { transform: translateY(0px); }
+  100% { transform: translateY(-7px); }
+}
+
+@keyframes floatSubtle2 {
+  0% { transform: translateY(0px); }
+  100% { transform: translateY(7px); }
+}
+
+.craft-card-box {
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s ease, border-color 0.4s ease;
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.craft-card-box:hover {
+  transform: translateY(-7px);
+  box-shadow: 0 22px 38px -10px rgba(10, 25, 47, 0.18), 0 0 20px rgba(212, 175, 55, 0.15);
+}
+
+.craft-card-box.navy-box:hover {
+  border: 1px solid rgba(212, 175, 55, 0.5) !important;
+  box-shadow: 0 22px 40px -10px rgba(10, 25, 47, 0.3), 0 0 25px rgba(212, 175, 55, 0.25);
+}
+
+.craft-card-box.light-box:hover {
+  border-color: rgba(212, 175, 55, 0.45) !important;
+  box-shadow: 0 20px 35px -10px rgba(10, 25, 47, 0.12), 0 0 20px rgba(212, 175, 55, 0.15);
+}
+
+/* Left-side About craft feature pill cards */
+.craft-feature-card {
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.32s ease, border-color 0.32s ease, background-color 0.32s ease;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+}
+
+.craft-feature-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(212, 175, 55, 0.45) !important;
+  background-color: #FFFFFF !important;
+  box-shadow: 0 12px 24px -6px rgba(10, 25, 47, 0.08), 0 0 15px rgba(212, 175, 55, 0.15);
+}
+
+.craft-feature-card .feature-icon {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.craft-feature-card:hover .feature-icon {
+  transform: scale(1.2) rotate(8deg);
+}
+
+/* 3. Diamond Portfolio Showcase Cards */
+.diamond-showcase-card {
+  background: #FFFFFF;
+  border-radius: 20px;
+  border: 1px solid #E2E8F0;
+  overflow: hidden;
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s ease, border-color 0.4s ease;
+  box-shadow: 0 4px 18px -4px rgba(10, 25, 47, 0.06);
+  cursor: pointer;
+}
+
+.diamond-showcase-card:hover {
+  transform: translateY(-10px);
+  border-color: rgba(212, 175, 55, 0.5);
+  box-shadow: 0 25px 45px -10px rgba(10, 25, 47, 0.16), 0 0 30px rgba(212, 175, 55, 0.22);
+}
+
+.diamond-showcase-card .card-title-link {
+  transition: color 0.3s ease;
+}
+
+.diamond-showcase-card:hover .card-title-link {
+  color: #B89628 !important;
+}
+
+/* Badge pulse & shine animation */
+.premium-cut-badge {
+  background: rgba(10, 25, 47, 0.88) !important;
+  color: #FDE68A !important;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.diamond-showcase-card:hover .premium-cut-badge {
+  transform: scale(1.08);
+  box-shadow: 0 4px 15px rgba(212, 175, 55, 0.45);
+  border-color: #D4AF37;
+}
+
+/* Spec item hover effect */
+.spec-chip {
+  padding: 6px 10px;
+  border-radius: 8px;
+  transition: background-color 0.25s ease;
+}
+
+.diamond-showcase-card:hover .spec-chip {
+  background-color: #F8FAFC;
+}
+
+/* Contact & About Card box interactive enhancements */
+.contact-info-card {
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.32s ease, border-color 0.32s ease, background-color 0.32s ease;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  background-color: #F8FAFC;
+}
+
+.contact-info-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(212, 175, 55, 0.45) !important;
+  background-color: #FFFFFF !important;
+  box-shadow: 0 14px 26px -6px rgba(10, 25, 47, 0.08), 0 0 18px rgba(212, 175, 55, 0.15);
+}
+
+.contact-info-card .contact-icon {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s ease;
+}
+
+.contact-info-card:hover .contact-icon {
+  transform: scale(1.15) rotate(6deg);
+  background-color: #112240 !important;
+}
+
+/* Stat card box for About page */
+.stat-card-box {
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease, border-color 0.35s ease, background-color 0.35s ease;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  background-color: #F8FAFC;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card-box::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0%;
+  height: 3px;
+  background: linear-gradient(90deg, #FDE68A 0%, #D4AF37 100%);
+  transition: width 0.35s ease;
+}
+
+.stat-card-box:hover {
+  transform: translateY(-7px) scale(1.02);
+  border-color: rgba(212, 175, 55, 0.45);
+  background-color: #FFFFFF;
+  box-shadow: 0 18px 32px -8px rgba(10, 25, 47, 0.12), 0 0 20px rgba(212, 175, 55, 0.16);
+}
+
+.stat-card-box:hover::before {
+  width: 100%;
+}
+
+.stat-card-box .stat-icon {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.stat-card-box:hover .stat-icon {
+  transform: scale(1.22) rotate(8deg);
+}
+
+/* Corporate HQ detail cards in Contact & Home modules */
+.hq-detail-box {
+  padding: 1.35rem 1.5rem !important;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+}
+
