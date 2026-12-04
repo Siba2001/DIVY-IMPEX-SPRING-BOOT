@@ -495,6 +495,37 @@ export const apiService = {
     return res || { id, deleted: true };
   },
 
+  // ==================== WORKER PAYMENTS API ====================
+  getWorkerPaymentSummary: async () => {
+    return await callApi('/worker-payments/summary', { method: 'GET' }, 'getWorkerPaymentSummary');
+  },
+
+  getWorkerPendingDeposits: async (workerId) => {
+    return await callApi(`/worker-payments/worker/${encodeURIComponent(workerId)}/pending`, { method: 'GET' }, 'getWorkerPendingDeposits');
+  },
+
+  makeWorkerPayment: async (payload) => {
+    return await callApi('/worker-payments/pay', { method: 'POST', body: payload }, 'makeWorkerPayment');
+  },
+
+  getWorkerPaymentHistory: async ({ workerId = '', status = '', fromDate = '', toDate = '' } = {}) => {
+    const params = new URLSearchParams();
+    if (workerId) params.set('workerId', workerId);
+    if (status) params.set('status', status);
+    if (fromDate) params.set('fromDate', fromDate);
+    if (toDate) params.set('toDate', toDate);
+    const qs = params.toString();
+    return await callApi(`/worker-payments/history${qs ? `?${qs}` : ''}`, { method: 'GET' }, 'getWorkerPaymentHistory');
+  },
+
+  getWorkerPaymentDetails: async (paymentId) => {
+    return await callApi(`/worker-payments/history/${encodeURIComponent(paymentId)}`, { method: 'GET' }, 'getWorkerPaymentDetails');
+  },
+
+  getWorkerRateHistory: async (workerId) => {
+    return await callApi(`/worker-payments/worker/${encodeURIComponent(workerId)}/rates`, { method: 'GET' }, 'getWorkerRateHistory');
+  },
+
   // ==================== DIAMONDS & STATUSES API ====================
   getStatuses: async () => {
     const statuses = await callApi('/statuses', { method: 'GET' }, 'getStatuses');

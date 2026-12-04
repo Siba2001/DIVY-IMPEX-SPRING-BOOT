@@ -32,6 +32,7 @@ public class DiamondService {
     private final WorkerRepository workerRepository;
     private final HistoryRepository historyRepository;
     private final DiamondStatusService diamondStatusService;
+    private final WorkerPaymentService workerPaymentService;
     private final DateTimeUtil dateTimeUtil;
 
     public DiamondService(DiamondRepository diamondRepository,
@@ -39,12 +40,14 @@ public class DiamondService {
                           WorkerRepository workerRepository,
                           HistoryRepository historyRepository,
                           DiamondStatusService diamondStatusService,
+                          WorkerPaymentService workerPaymentService,
                           DateTimeUtil dateTimeUtil) {
         this.diamondRepository = diamondRepository;
         this.companyRepository = companyRepository;
         this.workerRepository = workerRepository;
         this.historyRepository = historyRepository;
         this.diamondStatusService = diamondStatusService;
+        this.workerPaymentService = workerPaymentService;
         this.dateTimeUtil = dateTimeUtil;
     }
 
@@ -232,6 +235,7 @@ public class DiamondService {
         }
 
         diamondRepository.save(target);
+        workerPaymentService.syncDiamondDeposit(target);
 
         if (!newBarcode.isEmpty() && !originalBarcode.isEmpty() && !newBarcode.equalsIgnoreCase(originalBarcode)) {
             historyRepository.updateBarcodeForDiamond(target.getId(), originalBarcode, newBarcode);
@@ -349,6 +353,7 @@ public class DiamondService {
 
         applyStatus(target, "IN PROGRESS");
         diamondRepository.save(target);
+        workerPaymentService.syncDiamondDeposit(target);
 
         DateTimeUtil.FormattedTime timeInfo = dateTimeUtil.now();
         String actor = principal != null && !str(principal.getName()).isEmpty()
@@ -374,6 +379,7 @@ public class DiamondService {
         target.setCompletedDate(timeInfo.isoDate());
         target.setCompletedBy(actor);
         diamondRepository.save(target);
+        workerPaymentService.syncDiamondDeposit(target);
 
         saveHistory(target.getId(), target.getBarcode(), "Work Completed", actor, timeInfo, "Worker marked diamond production completed");
         return target;
@@ -393,6 +399,7 @@ public class DiamondService {
         applyStatus(target, "DEPOSITED");
         target.setDepositedDate(timeInfo.isoDate());
         diamondRepository.save(target);
+        workerPaymentService.syncDiamondDeposit(target);
 
         saveHistory(target.getId(), target.getBarcode(), "Diamond Deposited", actor, timeInfo, "Returned to safe for barcode & weight verification");
         return target;
@@ -432,6 +439,7 @@ public class DiamondService {
             target.setRemarks(remarks);
         }
         diamondRepository.save(target);
+        workerPaymentService.syncDiamondDeposit(target);
 
         BigDecimal origWeight = target.getWeight() != null ? target.getWeight() : BigDecimal.ZERO;
         BigDecimal diff = origWeight.subtract(actualWeight).setScale(3, RoundingMode.HALF_UP);
@@ -473,6 +481,7 @@ public class DiamondService {
         applyStatus(target, "WORKER RETURN");
         target.setRemarks(remarks);
         diamondRepository.save(target);
+        workerPaymentService.syncDiamondDeposit(target);
 
         saveHistory(
                 target.getId(),

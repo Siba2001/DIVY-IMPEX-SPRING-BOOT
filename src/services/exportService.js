@@ -1161,3 +1161,290 @@ export const exportDispatchHistoryExcel = (
 export const triggerPrint = () => {
   window.print();
 };
+
+export const exportWorkerPaymentsExcel = (payments = [], summary = {}, filename = 'DIVY_IMPEX_Worker_Payments') => {
+  const wb = XLSX.utils.book_new();
+
+  const headerRows = [
+    ['DIVY IMPEX — WORKER PAYMENT LEDGER & SETTLEMENT REPORT'],
+    [`Generated: ${new Date().toLocaleString()} | Pending Weight: ${Number(summary.totalPendingWeight || 0).toFixed(4)} ct | Payable: ₹${Number(summary.totalPayableAmount || 0).toFixed(2)} | Total Paid: ₹${Number(summary.totalPaidAmount || 0).toFixed(2)}`],
+    ['Payment ID', 'Worker Name', 'Cycle', 'Deposits Count', 'Settled Weight (ct)', 'Applied Rates', 'Total Paid (₹)', 'Payment Date', 'Method', 'Transaction Ref', 'Status', 'Remarks']
+  ];
+
+  const dataRows = payments.map((p) => [
+    p.id || '',
+    p.workerName || '',
+    p.paymentCycle || 0,
+    p.totalDepositsCount || 0,
+    Number(p.totalSettledWeight || 0).toFixed(4),
+    p.appliedRatesSummary || '',
+    Number(p.totalPaidAmount || 0).toFixed(2),
+    p.paymentDate || '',
+    p.paymentMethod || '',
+    p.transactionReference || '-',
+    p.paymentStatus || 'PAID',
+    p.remarks || ''
+  ]);
+
+  const totalWeight = payments.reduce((sum, p) => sum + (parseFloat(p.totalSettledWeight) || 0), 0);
+  const totalPaid = payments.reduce((sum, p) => sum + (parseFloat(p.totalPaidAmount) || 0), 0);
+  const totalRow = ['TOTAL', `${payments.length} Payments`, '', '', totalWeight.toFixed(4), '', totalPaid.toFixed(2), '', '', '', '', ''];
+
+  const ws = XLSX.utils.aoa_to_sheet([...headerRows, ...dataRows, totalRow]);
+  ws['!merges'] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 11 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 11 } }
+  ];
+
+  if (ws['A1']) ws['A1'].s = STYLES.titleBanner;
+  if (ws['A2']) ws['A2'].s = STYLES.metadataStrip;
+  for (let c = 0; c <= 11; c++) {
+    const hRef = XLSX.utils.encode_cell({ r: 2, c });
+    if (ws[hRef]) ws[hRef].s = STYLES.tableHeader;
+  }
+
+  ws['!cols'] = [
+    { wch: 22 }, { wch: 20 }, { wch: 8 }, { wch: 14 },
+    { wch: 18 }, { wch: 22 }, { wch: 16 }, { wch: 14 },
+    { wch: 16 }, { wch: 20 }, { wch: 12 }, { wch: 28 }
+  ];
+
+  XLSX.utils.book_append_sheet(wb, ws, 'Worker_Payments');
+  XLSX.writeFile(wb, `${filename}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+};
+
+export const printWorkerPaymentReceipt = (payment, deposits = [], workerInfo = null) => {
+  if (!payment) return;
+  const win = window.open('', '_blank', 'width=940,height=780');
+  if (!win) return;
+
+  const logoUrl = `${window.location.origin}/images/divy_logo.png`;
+  const dates = (deposits || [])
+    .map((d) => d.depositedDate)
+    .filter(Boolean)
+    .sort();
+  const periodFrom = dates.length > 0 ? dates[0] : (payment.paymentDate || '-');
+  const periodTo = dates.length > 0 ? dates[dates.length - 1] : (payment.paymentDate || '-');
+  const empId = workerInfo?.employeeId || payment.workerId || '-';
+  const dept = workerInfo?.department || '-';
+  const phone = workerInfo?.phone ? `+91 ${workerInfo.phone}` : '-';
+
+  // Group by applied rate without exposing individual diamond barcodes
+  const rateGroups = {};
+  (deposits || []).forEach((d) => {
+    const rateKey = Number(d.appliedRate || 0).toFixed(2);
+    if (!rateGroups[rateKey]) {
+      rateGroups[rateKey] = { count: 0, weight: 0, rate: Number(d.appliedRate || 0), amount: 0 };
+    }
+    rateGroups[rateKey].count += 1;
+    rateGroups[rateKey].weight += Number(d.depositedWeight || 0);
+    rateGroups[rateKey].amount += Number(d.earningAmount || 0);
+  });
+
+  const groupEntries = Object.values(rateGroups);
+  const depositRows = (groupEntries.length > 0 ? groupEntries : [{
+    count: payment.totalDepositsCount || 0,
+    weight: Number(payment.totalSettledWeight || 0),
+    rate: null,
+    amount: Number(payment.totalPaidAmount || 0)
+  }]).map((g, idx) => `
+    <tr>
+      <td style="text-align:center">${idx + 1}</td>
+      <td>${periodFrom} to ${periodTo}</td>
+      <td style="text-align:center">${g.count} pcs</td>
+      <td style="text-align:right"><strong>${g.weight.toFixed(4)} ct</strong></td>
+      <td style="text-align:right">${g.rate !== null ? `₹${g.rate.toFixed(2)}/ct` : (payment.appliedRatesSummary || '-')}</td>
+      <td style="text-align:right"><strong>₹${g.amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+    </tr>
+  `).join('');
+
+  const safeName = String(payment.workerName || 'Worker').replace(/[^a-zA-Z0-9_-]+/g, '_');
+
+  win.document.write(`
+    <!doctype html>
+    <html>
+      <head>
+        <title>DIVY_IMPEX_Salary_Slip_${safeName}_${payment.id}</title>
+        <style>
+          * { box-sizing: border-box; }
+          body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 24px; background: #fff; }
+          .slip-wrapper { max-width: 860px; margin: 0 auto; border: 1.5px solid #0A192F; border-radius: 10px; overflow: hidden; }
+          .header { background: #0A192F; color: #fff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #D4AF37; }
+          .brand-wrap { display: flex; align-items: center; gap: 14px; }
+          .brand-logo { width: 54px; height: 54px; object-fit: contain; background: rgba(255,255,255,0.06); border-radius: 8px; padding: 4px; border: 1px solid rgba(212,175,55,0.45); }
+          .brand-title { font-size: 22px; font-weight: 800; letter-spacing: 0.16em; color: #D4AF37; margin: 0; }
+          .brand-sub { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #cbd5e1; margin-top: 3px; }
+          .slip-title-box { text-align: right; }
+          .slip-title { font-size: 14px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #D4AF37; }
+          .slip-id { font-size: 12px; color: #e2e8f0; margin-top: 4px; font-family: monospace; }
+          .badge-paid { display: inline-block; background: #16a34a; color: #fff; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; margin-top: 4px; }
+          .body-pad { padding: 20px 24px; }
+          .period-banner { background: #fefce8; border: 1px solid #fde047; border-radius: 6px; padding: 9px 14px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+          .info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 18px; }
+          .info-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; font-size: 12.5px; line-height: 1.7; }
+          .info-card-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #0A192F; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin-bottom: 6px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; }
+          th { background: #0A192F; color: #fff; text-align: left; padding: 8px 10px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+          td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }
+          tr:nth-child(even) td { background: #f8fafc; }
+          .summary-bar { margin-top: 16px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+          .net-pay { font-size: 20px; font-weight: 800; color: #0A192F; }
+          .signatures { display: flex; justify-content: space-between; margin-top: 38px; padding-top: 10px; font-size: 12px; color: #475569; }
+          .sig-line { width: 200px; border-top: 1px solid #64748b; text-align: center; padding-top: 6px; }
+          .footer-note { margin-top: 18px; text-align: center; font-size: 11px; color: #64748b; border-top: 1px dashed #cbd5e1; padding-top: 10px; }
+          @media print {
+            body { margin: 0; }
+            .no-print { display: none !important; }
+            .slip-wrapper { border-radius: 0; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="slip-wrapper">
+          <div class="header">
+            <div class="brand-wrap">
+              <img src="${logoUrl}" alt="DIVY IMPEX Logo" class="brand-logo" />
+              <div>
+                <div class="brand-title">DIVY IMPEX</div>
+                <div class="brand-sub">Diamond Manufacturing &amp; Artisan Payroll</div>
+              </div>
+            </div>
+            <div class="slip-title-box">
+              <div class="slip-title">Official Salary Slip</div>
+              <div class="slip-id">${payment.id}</div>
+              <div><span class="badge-paid">${payment.paymentStatus || 'PAID'} • Cycle #${payment.paymentCycle}</span></div>
+            </div>
+          </div>
+
+          <div class="body-pad">
+            <div class="period-banner">
+              <div><strong>Work / Deposit Period:</strong> ${periodFrom} &nbsp;to&nbsp; ${periodTo}</div>
+              <div><strong>Payment Date:</strong> ${payment.paymentDate || '-'}</div>
+            </div>
+
+            <div class="info-grid">
+              <div class="info-card">
+                <div class="info-card-title">Artisan / Worker Details</div>
+                <div><strong>Name:</strong> ${payment.workerName}</div>
+                <div><strong>Employee ID:</strong> ${empId}</div>
+                <div><strong>Department:</strong> ${dept}</div>
+                <div><strong>Phone:</strong> ${phone}</div>
+              </div>
+              <div class="info-card">
+                <div class="info-card-title">Payment &amp; Settlement Details</div>
+                <div><strong>Payment Method:</strong> ${payment.paymentMethod || '-'}</div>
+                <div><strong>Transaction Ref:</strong> ${payment.transactionReference || '-'}</div>
+                <div><strong>Applied Rate(s):</strong> ${payment.appliedRatesSummary || '-'}</div>
+                <div><strong>Processed By:</strong> ${payment.paidBy || '-'}</div>
+              </div>
+            </div>
+
+            <table>
+              <thead>
+                <tr>
+                  <th style="text-align:center">#</th>
+                  <th>Work Period</th>
+                  <th style="text-align:center">Completed Pieces</th>
+                  <th style="text-align:right">Total Settled Weight</th>
+                  <th style="text-align:right">Rate / Carat</th>
+                  <th style="text-align:right">Total Earning</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${depositRows || '<tr><td colspan="6" style="text-align:center">No linked deposits</td></tr>'}
+              </tbody>
+            </table>
+
+            <div class="summary-bar">
+              <div style="font-size:13px;">
+                <div><strong>Total Completed Deposits:</strong> ${payment.totalDepositsCount || 0} pcs</div>
+                <div><strong>Total Settled Weight:</strong> ${Number(payment.totalSettledWeight || 0).toFixed(4)} ct</div>
+                ${payment.remarks ? `<div style="margin-top:2px;"><strong>Remarks:</strong> ${payment.remarks}</div>` : ''}
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:11px;text-transform:uppercase;color:#475569;font-weight:700;">Net Paid Amount</div>
+                <div class="net-pay">₹${Number(payment.totalPaidAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+              </div>
+            </div>
+
+            <div class="signatures">
+              <div class="sig-line">Artisan / Receiver Signature</div>
+              <div class="sig-line">Authorized Signatory (DIVY IMPEX)</div>
+            </div>
+
+            <div class="footer-note">
+              This is a computer-generated official salary slip from DIVY IMPEX. Earnings are calculated strictly on completed deposited diamond weight.
+            </div>
+          </div>
+        </div>
+
+        <div class="no-print" style="margin:18px 0;text-align:center;">
+          <button onclick="window.print()" style="padding:10px 24px;background:#0A192F;color:#D4AF37;font-weight:700;border:none;border-radius:6px;cursor:pointer;font-size:14px;">
+            Download PDF / Print Official Salary Slip
+          </button>
+        </div>
+      </body>
+    </html>
+  `);
+  win.document.close();
+};
+
+export const printWorkerPaymentsReport = (payments = [], summary = {}) => {
+  const win = window.open('', '_blank', 'width=1050,height=750');
+  if (!win) return;
+
+  const rows = payments.map((p) => `
+    <tr>
+      <td><strong>${p.id}</strong></td>
+      <td>${p.workerName}</td>
+      <td>#${p.paymentCycle}</td>
+      <td style="text-align:right">${Number(p.totalSettledWeight || 0).toFixed(4)} ct</td>
+      <td>${p.appliedRatesSummary || '-'}</td>
+      <td style="text-align:right"><strong>₹${Number(p.totalPaidAmount || 0).toFixed(2)}</strong></td>
+      <td>${p.paymentDate}</td>
+      <td>${p.paymentMethod}</td>
+      <td>${p.transactionReference || '-'}</td>
+      <td>${p.paymentStatus || 'PAID'}</td>
+    </tr>
+  `).join('');
+
+  win.document.write(`
+    <!doctype html>
+    <html>
+      <head>
+        <title>DIVY IMPEX - Worker Payments Report</title>
+        <style>
+          body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 24px; }
+          h2 { margin: 0 0 6px; color: #0A192F; }
+          .sub { font-size: 12px; color: #475569; margin-bottom: 16px; }
+          table { width: 100%; border-collapse: collapse; font-size: 12px; }
+          th { background: #0A192F; color: #fff; padding: 7px 8px; text-align: left; }
+          td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
+          @media print { .no-print { display: none; } }
+        </style>
+      </head>
+      <body>
+        <h2>DIVY IMPEX — Worker Payment Report</h2>
+        <div class="sub">
+          Generated: ${new Date().toLocaleString()} |
+          Pending Weight: ${Number(summary.totalPendingWeight || 0).toFixed(4)} ct |
+          Payable: ₹${Number(summary.totalPayableAmount || 0).toFixed(2)} |
+          Total Paid: ₹${Number(summary.totalPaidAmount || 0).toFixed(2)}
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Payment ID</th><th>Worker</th><th>Cycle</th><th style="text-align:right">Settled Wt</th>
+              <th>Applied Rates</th><th style="text-align:right">Paid Amount</th><th>Date</th><th>Method</th><th>Txn Ref</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody>${rows || '<tr><td colspan="10" style="text-align:center">No payment records</td></tr>'}</tbody>
+        </table>
+        <div class="no-print" style="margin-top:16px;text-align:center;">
+          <button onclick="window.print()" style="padding:8px 20px;background:#0A192F;color:#fff;border:none;border-radius:6px;cursor:pointer;">Print / Save PDF</button>
+        </div>
+      </body>
+    </html>
+  `);
+  win.document.close();
+};

@@ -1,10 +1,15 @@
 package com.divyimpex.service;
 
 import com.divyimpex.entity.Worker;
+import com.divyimpex.entity.WorkerRateHistory;
+import com.divyimpex.repository.WorkerRateHistoryRepository;
 import com.divyimpex.repository.WorkerRepository;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,9 +17,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class WorkerService {
 
     private final WorkerRepository workerRepository;
+    private final WorkerRateHistoryRepository rateHistoryRepository;
 
-    public WorkerService(WorkerRepository workerRepository) {
+    public WorkerService(WorkerRepository workerRepository,
+                         WorkerRateHistoryRepository rateHistoryRepository) {
         this.workerRepository = workerRepository;
+        this.rateHistoryRepository = rateHistoryRepository;
     }
 
     public List<Worker> getAll() {
@@ -40,6 +48,8 @@ public class WorkerService {
             if (byPhoneName.isPresent()) return byPhoneName.get();
         }
 
+        BigDecimal paymentRate = parseRate(data.get("paymentRate"));
+
         Worker worker = new Worker();
         String id = str(data.get("id")).trim();
         worker.setId(id.isEmpty() ? "w-" + System.currentTimeMillis() : id);
@@ -54,8 +64,11 @@ public class WorkerService {
         worker.setPhone(phone);
         String status = str(data.get("status")).trim();
         worker.setStatus(status.isEmpty() ? "ACTIVE" : status);
+        worker.setPaymentRate(paymentRate);
 
-        return workerRepository.save(worker);
+        Worker saved = workerRepository.save(worker);
+        recordRateHistory(saved.getId(), paymentRate, str(data.get("updatedBy")).trim(), "Initial worker rate");
+        return saved;
     }
 
     @Transactional
@@ -69,6 +82,22 @@ public class WorkerService {
         if (data.containsKey("phone")) existing.setPhone(cleanPhone(data.get("phone")));
         if (data.containsKey("status")) existing.setStatus(str(data.get("status")).trim());
 
+        if (data.containsKey("paymentRate")) {
+            BigDecimal newRate = parseRate(data.get("paymentRate"));
+            BigDecimal prevRate = existing.getPaymentRate() != null ? existing.getPaymentRate() : BigDecimal.ZERO;
+            if (newRate.compareTo(prevRate) != 0) {
+                existing.setPaymentRate(newRate);
+                String updatedBy = str(data.get("updatedBy")).trim();
+                String remarks = str(data.get("rateRemarks")).trim();
+                recordRateHistory(
+                        existing.getId(),
+                        newRate,
+                        updatedBy.isEmpty() ? "Admin/Supervisor" : updatedBy,
+                        remarks.isEmpty() ? "Rate updated from " + prevRate.toPlainString() + " to " + newRate.toPlainString() : remarks
+                );
+            }
+        }
+
         return workerRepository.save(existing);
     }
 
@@ -79,6 +108,31 @@ public class WorkerService {
             workerRepository.deleteById(id);
         }
         return Map.of("id", id, "deleted", exists);
+    }
+
+    private void recordRateHistory(String workerId, BigDecimal rate, String updatedBy, String remarks) {
+        WorkerRateHistory history = new WorkerRateHistory();
+        history.setId("wrh-" + System.currentTimeMillis() + "-" + UUID.randomUUID().toString().substring(0, 4));
+        history.setWorkerId(workerId);
+        history.setRatePerCarat(rate);
+        history.setUpdatedBy(updatedBy == null || updatedBy.isEmpty() ? "System" : updatedBy);
+        history.setRemarks(remarks);
+        rateHistoryRepository.save(history);
+    }
+
+    private BigDecimal parseRate(Object val) {
+        if (val == null || String.valueOf(val).trim().isEmpty()) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        try {
+            BigDecimal rate = new BigDecimal(String.valueOf(val).trim()).setScale(2, RoundingMode.HALF_UP);
+            if (rate.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Payment rate per carat cannot be negative.");
+            }
+            return rate;
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Invalid payment rate format.");
+        }
     }
 
     private String cleanPhone(Object val) {

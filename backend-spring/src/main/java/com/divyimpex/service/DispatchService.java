@@ -32,6 +32,7 @@ public class DispatchService {
     private final CompanyRepository companyRepository;
     private final HistoryRepository historyRepository;
     private final DiamondStatusService diamondStatusService;
+    private final WorkerPaymentService workerPaymentService;
     private final DateTimeUtil dateTimeUtil;
     private final ObjectMapper objectMapper;
 
@@ -40,6 +41,7 @@ public class DispatchService {
                            CompanyRepository companyRepository,
                            HistoryRepository historyRepository,
                            DiamondStatusService diamondStatusService,
+                           WorkerPaymentService workerPaymentService,
                            DateTimeUtil dateTimeUtil,
                            ObjectMapper objectMapper) {
         this.dispatchRepository = dispatchRepository;
@@ -47,6 +49,7 @@ public class DispatchService {
         this.companyRepository = companyRepository;
         this.historyRepository = historyRepository;
         this.diamondStatusService = diamondStatusService;
+        this.workerPaymentService = workerPaymentService;
         this.dateTimeUtil = dateTimeUtil;
         this.objectMapper = objectMapper;
     }
@@ -114,6 +117,7 @@ public class DispatchService {
             d.setDispatchRemarks(remarks);
             d.setRemarks("Returned to " + compName + " under Challan #" + effectiveChallanNo);
             diamondRepository.save(d);
+            workerPaymentService.syncDiamondDeposit(d);
 
             BigDecimal origW = d.getWeight() != null ? d.getWeight() : BigDecimal.ZERO;
             BigDecimal actW = d.getActualWeight() != null ? d.getActualWeight() : origW;

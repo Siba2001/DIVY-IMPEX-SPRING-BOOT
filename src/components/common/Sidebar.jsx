@@ -18,6 +18,7 @@ import {
   Sparkles,
   HardHat,
   Truck,
+  Wallet,
   X
 } from 'lucide-react';
 import ConfirmModal from './ConfirmModal';
@@ -52,6 +53,7 @@ const Sidebar = ({ isCollapsed, toggleSidebar, isMobileOpen, closeMobileSidebar 
         { path: '/assignment', label: 'Worker Assignment', icon: UserCheck },
         { path: '/deposit', label: 'Deposit & QC Verify', icon: ShieldCheck },
         { path: '/company-dispatch', label: 'Company Submission', icon: Truck },
+        { path: '/worker-payments', label: 'Worker Payments', icon: Wallet },
       ]
     },
     {

@@ -25,6 +25,7 @@ import DepositVerification from './pages/private/DepositVerification';
 import Stock from './pages/private/Stock';
 import Reports from './pages/private/Reports';
 import CompanySubmission from './pages/private/CompanySubmission';
+import WorkerPayments from './pages/private/WorkerPayments';
 import AdminCredentials from './pages/private/AdminCredentials';
 
 // Auto Scroll To Top Component on Route Change
@@ -67,6 +68,7 @@ function App() {
             <Route path="/assignment" element={<WorkerAssignment />} />
             <Route path="/workers" element={<Workers />} />
             <Route path="/workers/:id" element={<WorkerDetails />} />
+            <Route path="/worker-payments" element={<WorkerPayments />} />
             <Route path="/worker-dashboard" element={<WorkerDashboard />} />
             <Route path="/deposit" element={<DepositVerification />} />
             <Route path="/company-dispatch" element={<CompanySubmission />} />

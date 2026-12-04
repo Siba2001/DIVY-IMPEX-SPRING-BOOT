@@ -21,6 +21,7 @@ const Workers = () => {
     name: '',
     department: 'Polishing',
     phone: '',
+    paymentRate: '',
     status: 'ACTIVE'
   });
 
@@ -71,6 +72,13 @@ const Workers = () => {
       }
     }
 
+    if (data.paymentRate !== '' && data.paymentRate !== undefined && data.paymentRate !== null) {
+      const parsedRate = Number(data.paymentRate);
+      if (Number.isNaN(parsedRate) || parsedRate < 0) {
+        errs.paymentRate = 'Payment rate must be a valid non-negative number.';
+      }
+    }
+
     return errs;
   };
 
@@ -81,6 +89,7 @@ const Workers = () => {
       name: '',
       department: 'Polishing',
       phone: '',
+      paymentRate: '0',
       status: 'ACTIVE'
     });
     setFormErrors({});
@@ -96,6 +105,7 @@ const Workers = () => {
       name: w.name || '',
       department: w.department || 'Polishing',
       phone: w.phone ? String(w.phone) : '',
+      paymentRate: w.paymentRate !== undefined && w.paymentRate !== null ? String(w.paymentRate) : '0',
       status: w.status || 'ACTIVE'
     });
     setFormErrors({});
@@ -382,6 +392,31 @@ const Workers = () => {
               <div className="invalid-feedback d-block">{formErrors.phone}</div>
             ) : (
               <small className="text-muted d-block mt-1">10-digit mobile number starting with 6, 7, 8, or 9 (unique per artisan).</small>
+            )}
+          </div>
+
+          <div className="mb-3">
+            <label className="form-label fw-semibold">Payment Rate per Carat (₹/ct)</label>
+            <div className="input-group">
+              <span className="input-group-text bg-light text-muted fw-semibold">₹</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                className={`form-control font-mono ${formErrors.paymentRate ? 'is-invalid' : ''}`}
+                placeholder="e.g. 450.00"
+                value={formData.paymentRate}
+                onChange={(e) => {
+                  setFormData({ ...formData, paymentRate: e.target.value });
+                  if (formErrors.paymentRate) setFormErrors({ ...formErrors, paymentRate: null });
+                }}
+              />
+              <span className="input-group-text bg-light text-muted small">/ ct</span>
+            </div>
+            {formErrors.paymentRate ? (
+              <div className="invalid-feedback d-block">{formErrors.paymentRate}</div>
+            ) : (
+              <small className="text-muted d-block mt-1">Used to calculate earnings on completed deposited diamonds (rate changes preserve past history).</small>
             )}
           </div>
 

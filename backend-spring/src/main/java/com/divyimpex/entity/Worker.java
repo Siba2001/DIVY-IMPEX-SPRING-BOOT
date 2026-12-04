@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "workers")
@@ -28,6 +29,9 @@ public class Worker {
     @Column(nullable = false, length = 32)
     private String status = "ACTIVE";
 
+    @Column(name = "payment_rate", nullable = false, precision = 12, scale = 2)
+    private BigDecimal paymentRate = BigDecimal.ZERO;
+
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
 
@@ -45,4 +49,7 @@ public class Worker {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public BigDecimal getPaymentRate() { return paymentRate; }
+    public void setPaymentRate(BigDecimal paymentRate) { this.paymentRate = paymentRate != null ? paymentRate : BigDecimal.ZERO; }
 }

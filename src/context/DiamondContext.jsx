@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { apiService, STORAGE_KEYS, normalizeDiamond } from '../services/apiService';
 import { useAuth } from './AuthContext';
 
@@ -65,7 +65,7 @@ export const DiamondProvider = ({ children }) => {
   const [loading, setLoading] = useState(isAuthenticated ? !hasCachedData : false);
   const [toastMessage, setToastMessage] = useState(null);
   const [syncError, setSyncError] = useState(null);
-  const [toastTimer, setToastTimer] = useState(null);
+  const toastTimerRef = useRef(null);
 
   const hideToast = useCallback(() => {
     setToastMessage(null);
@@ -73,12 +73,11 @@ export const DiamondProvider = ({ children }) => {
 
   const showToast = useCallback((message, type = 'success') => {
     setToastMessage({ message, type, timestamp: Date.now() });
-    if (toastTimer) clearTimeout(toastTimer);
-    const timer = setTimeout(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
       setToastMessage(null);
     }, 4500);
-    setToastTimer(timer);
-  }, [toastTimer]);
+  }, []);
 
   // High performance SWR data loader
   const loadData = useCallback(async (showLoading = false) => {
