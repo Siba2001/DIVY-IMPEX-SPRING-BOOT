@@ -251,11 +251,23 @@ class DivyImpexIntegrationTest {
                 .andExpect(jsonPath("$.data.challanNo", is("DC-SGPL-001")))
                 .andExpect(jsonPath("$.data.diamondsCount", is(1)));
 
-        // 13. Check Initial Data & History
+        // 13. Check Initial Data, Statuses, statusId Filter & History
+        mockMvc.perform(get("/api/statuses").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(10)));
+
+        mockMvc.perform(get("/api/diamonds?statusId=9").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].status", is("RETURNED")))
+                .andExpect(jsonPath("$.data[0].statusId", is(9)));
+
         mockMvc.perform(get("/api/data/initial").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.diamonds", hasSize(1)))
                 .andExpect(jsonPath("$.data.diamonds[0].status", is("RETURNED")))
+                .andExpect(jsonPath("$.data.diamonds[0].statusId", is(9)))
+                .andExpect(jsonPath("$.data.statuses", hasSize(10)))
                 .andExpect(jsonPath("$.data.dispatches", hasSize(1)));
 
         mockMvc.perform(get("/api/histories/diamond?query=00123").header("Authorization", "Bearer " + adminToken))

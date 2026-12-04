@@ -41,6 +41,15 @@ CREATE TABLE users (
     CONSTRAINT uk_users_username UNIQUE (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE diamond_statuses (
+    id INT NOT NULL PRIMARY KEY,
+    code VARCHAR(32) NOT NULL,
+    label VARCHAR(64) NOT NULL,
+    category VARCHAR(32) NOT NULL,
+    sort_order INT NOT NULL,
+    CONSTRAINT uk_diamond_statuses_code UNIQUE (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE diamonds (
     id VARCHAR(64) NOT NULL PRIMARY KEY,
     serial_no VARCHAR(100) NULL,
@@ -64,6 +73,7 @@ CREATE TABLE diamonds (
     assigned_worker_name VARCHAR(255) NULL,
     assigned_date VARCHAR(32) NULL,
     status VARCHAR(32) NOT NULL DEFAULT 'RECEIVED',
+    status_id INT NULL,
     completed_date VARCHAR(32) NULL,
     completed_by VARCHAR(255) NULL,
     deposited_date VARCHAR(32) NULL,
@@ -78,11 +88,13 @@ CREATE TABLE diamonds (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT uk_diamonds_barcode_rough UNIQUE (barcode, rough_cut_no),
     CONSTRAINT fk_diamonds_company FOREIGN KEY (company_id) REFERENCES companies (id),
-    CONSTRAINT fk_diamonds_worker FOREIGN KEY (assigned_worker_id) REFERENCES workers (id)
+    CONSTRAINT fk_diamonds_worker FOREIGN KEY (assigned_worker_id) REFERENCES workers (id),
+    CONSTRAINT fk_diamonds_status FOREIGN KEY (status_id) REFERENCES diamond_statuses (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE INDEX idx_diamonds_barcode ON diamonds (barcode);
 CREATE INDEX idx_diamonds_status ON diamonds (status);
+CREATE INDEX idx_diamonds_status_id ON diamonds (status_id);
 CREATE INDEX idx_diamonds_company_id ON diamonds (company_id);
 CREATE INDEX idx_diamonds_worker_id ON diamonds (assigned_worker_id);
 

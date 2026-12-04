@@ -44,6 +44,14 @@ export const DiamondProvider = ({ children }) => {
   const [companies, setCompanies] = useState(initialCache.companies);
   const [workers, setWorkers] = useState(initialCache.workers);
   const [diamonds, setDiamonds] = useState(initialCache.diamonds);
+  const [statuses, setStatuses] = useState(() => {
+    if (!isAuthenticated) return [];
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEYS.STATUSES) || '[]');
+    } catch (e) {
+      return [];
+    }
+  });
   const [dispatches, setDispatches] = useState(() => {
     if (!isAuthenticated) return [];
     try {
@@ -86,6 +94,7 @@ export const DiamondProvider = ({ children }) => {
       const newCompanies = initial.companies || [];
       const newWorkers = initial.workers || [];
       const newDiamonds = initial.diamonds || [];
+      const newStatuses = initial.statuses || [];
       const newHistories = initial.histories || [];
 
       // Only overwrite local state if sync had no error OR returned real data
@@ -93,6 +102,7 @@ export const DiamondProvider = ({ children }) => {
         setCompanies(newCompanies);
         setWorkers(newWorkers);
         setDiamonds(newDiamonds);
+        if (newStatuses.length > 0) setStatuses(newStatuses);
         if (newHistories.length > 0) {
           try {
             localStorage.setItem(STORAGE_KEYS.HISTORIES, JSON.stringify(newHistories));
@@ -142,6 +152,7 @@ export const DiamondProvider = ({ children }) => {
         if (Array.isArray(data.companies)) setCompanies(data.companies);
         if (Array.isArray(data.workers)) setWorkers(data.workers);
         if (cleanDiamonds.length > 0) setDiamonds(cleanDiamonds);
+        if (Array.isArray(data.statuses) && data.statuses.length > 0) setStatuses(data.statuses);
         saveLocalCache(
           data.companies || [],
           data.workers || [],
@@ -433,6 +444,7 @@ export const DiamondProvider = ({ children }) => {
         companies,
         workers,
         diamonds,
+        statuses,
         loading,
         syncError,
         toastMessage,

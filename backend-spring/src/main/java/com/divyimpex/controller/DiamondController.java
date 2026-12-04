@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -28,7 +29,14 @@ public class DiamondController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPERVISOR', 'WORKER')")
-    public ApiResponse<List<Diamond>> getAll() {
+    public ApiResponse<List<Diamond>> getAll(@RequestParam(required = false) Integer statusId,
+                                             @RequestParam(required = false) String status) {
+        if (statusId != null) {
+            return ApiResponse.ok(diamondService.getByStatusId(statusId));
+        }
+        if (status != null && !status.isBlank()) {
+            return ApiResponse.ok(diamondService.getByStatus(status));
+        }
         return ApiResponse.ok(diamondService.getAll());
     }
 

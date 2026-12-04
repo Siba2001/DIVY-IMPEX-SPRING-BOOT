@@ -14,6 +14,7 @@ export const STORAGE_KEYS = {
   COMPANIES: 'divy_companies_clean',
   WORKERS: 'divy_workers_clean',
   DIAMONDS: 'divy_diamonds_clean',
+  STATUSES: 'divy_statuses_clean',
   HISTORIES: 'divy_histories_clean',
   DISPATCHES: 'divy_dispatches_clean',
   SYNC_MODE: 'divy_sync_mode',
@@ -325,6 +326,7 @@ const persistInitialData = (remoteData) => {
   if (remoteData.companies) setItem(STORAGE_KEYS.COMPANIES, remoteData.companies);
   if (remoteData.workers) setItem(STORAGE_KEYS.WORKERS, remoteData.workers);
   if (remoteData.diamonds) setItem(STORAGE_KEYS.DIAMONDS, remoteData.diamonds);
+  if (remoteData.statuses) setItem(STORAGE_KEYS.STATUSES, remoteData.statuses);
   if (remoteData.histories) setItem(STORAGE_KEYS.HISTORIES, remoteData.histories);
   if (remoteData.dispatches) setItem(STORAGE_KEYS.DISPATCHES, remoteData.dispatches);
   return remoteData;
@@ -357,6 +359,7 @@ export const apiService = {
       companies: getItem(STORAGE_KEYS.COMPANIES),
       workers: getItem(STORAGE_KEYS.WORKERS),
       diamonds: backfillRoughFromHistories(rawDiamonds, rawHistories),
+      statuses: getItem(STORAGE_KEYS.STATUSES),
       histories: rawHistories,
       dispatches: getItem(STORAGE_KEYS.DISPATCHES),
     };
@@ -491,12 +494,22 @@ export const apiService = {
     return res || { id, deleted: true };
   },
 
-  // ==================== DIAMONDS API ====================
-  getDiamonds: async () => {
-    const diamonds = await callApi('/diamonds', { method: 'GET' }, 'getDiamonds');
+  // ==================== DIAMONDS & STATUSES API ====================
+  getStatuses: async () => {
+    const statuses = await callApi('/statuses', { method: 'GET' }, 'getStatuses');
+    if (Array.isArray(statuses)) {
+      setItem(STORAGE_KEYS.STATUSES, statuses);
+      return statuses;
+    }
+    return getItem(STORAGE_KEYS.STATUSES);
+  },
+
+  getDiamonds: async (statusId = null) => {
+    const path = statusId ? `/diamonds?statusId=${encodeURIComponent(statusId)}` : '/diamonds';
+    const diamonds = await callApi(path, { method: 'GET' }, 'getDiamonds');
     if (Array.isArray(diamonds)) {
       const normalized = diamonds.map(normalizeDiamond);
-      setItem(STORAGE_KEYS.DIAMONDS, normalized);
+      if (!statusId) setItem(STORAGE_KEYS.DIAMONDS, normalized);
       return normalized;
     }
     return getItem(STORAGE_KEYS.DIAMONDS);

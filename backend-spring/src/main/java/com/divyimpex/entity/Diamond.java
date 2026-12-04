@@ -77,6 +77,9 @@ public class Diamond {
     @Column(nullable = false, length = 32)
     private String status = "RECEIVED";
 
+    @Column(name = "status_id")
+    private Integer statusId;
+
     @Column(name = "completed_date", length = 32)
     private String completedDate;
 
@@ -202,4 +205,7 @@ public class Diamond {
 
     public String getRemarks() { return remarks; }
     public void setRemarks(String remarks) { this.remarks = remarks; }
+
+    public Integer getStatusId() { return statusId; }
+    public void setStatusId(Integer statusId) { this.statusId = statusId; }
 }

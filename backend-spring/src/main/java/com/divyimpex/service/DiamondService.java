@@ -31,22 +31,33 @@ public class DiamondService {
     private final CompanyRepository companyRepository;
     private final WorkerRepository workerRepository;
     private final HistoryRepository historyRepository;
+    private final DiamondStatusService diamondStatusService;
     private final DateTimeUtil dateTimeUtil;
 
     public DiamondService(DiamondRepository diamondRepository,
                           CompanyRepository companyRepository,
                           WorkerRepository workerRepository,
                           HistoryRepository historyRepository,
+                          DiamondStatusService diamondStatusService,
                           DateTimeUtil dateTimeUtil) {
         this.diamondRepository = diamondRepository;
         this.companyRepository = companyRepository;
         this.workerRepository = workerRepository;
         this.historyRepository = historyRepository;
+        this.diamondStatusService = diamondStatusService;
         this.dateTimeUtil = dateTimeUtil;
     }
 
     public List<Diamond> getAll() {
         return diamondRepository.findAll();
+    }
+
+    public List<Diamond> getByStatusId(Integer statusId) {
+        return diamondRepository.findByStatusId(statusId);
+    }
+
+    public List<Diamond> getByStatus(String status) {
+        return diamondRepository.findByStatusIgnoreCase(status.trim());
     }
 
     public Diamond getByBarcode(String barcode) {
@@ -128,7 +139,7 @@ public class DiamondService {
             d.setColor(color);
             d.setReceivedDate(receivedDate);
             d.setReceivedBy(receivedBy);
-            d.setStatus("RECEIVED");
+            applyStatus(d, "RECEIVED");
             d.setRemarks(itemRemarks.isEmpty() ? defaultRemarks : itemRemarks);
 
             diamondRepository.save(d);
@@ -209,7 +220,16 @@ public class DiamondService {
             }
         }
         if (data.containsKey("remarks")) target.setRemarks(str(data.get("remarks")));
-        if (data.containsKey("status")) target.setStatus(str(data.get("status")).trim());
+        if (data.containsKey("statusId") && data.get("statusId") != null && !str(data.get("statusId")).isBlank()) {
+            try {
+                Integer stId = Integer.parseInt(str(data.get("statusId")).trim());
+                String resolvedCode = diamondStatusService.resolveStatusCode(stId);
+                target.setStatusId(stId);
+                if (resolvedCode != null) target.setStatus(resolvedCode);
+            } catch (NumberFormatException ignored) {}
+        } else if (data.containsKey("status")) {
+            applyStatus(target, str(data.get("status")).trim());
+        }
 
         diamondRepository.save(target);
 
@@ -308,7 +328,7 @@ public class DiamondService {
         d.setAssignedWorkerId(worker.getId());
         d.setAssignedWorkerName(worker.getName());
         d.setAssignedDate(timeInfo.isoDate());
-        d.setStatus("ASSIGNED");
+        applyStatus(d, "ASSIGNED");
         diamondRepository.save(d);
 
         saveHistory(
@@ -327,7 +347,7 @@ public class DiamondService {
         String barcode = str(data.get("barcode")).trim().toUpperCase(Locale.ROOT);
         Diamond target = assertWorkerDiamondAccess(id, barcode, principal);
 
-        target.setStatus("IN PROGRESS");
+        applyStatus(target, "IN PROGRESS");
         diamondRepository.save(target);
 
         DateTimeUtil.FormattedTime timeInfo = dateTimeUtil.now();
@@ -350,7 +370,7 @@ public class DiamondService {
                 ? principal.getName()
                 : nonEmptyOrDefault(str(data.get("workerName")).trim(), "Worker");
 
-        target.setStatus("WORK COMPLETED");
+        applyStatus(target, "WORK COMPLETED");
         target.setCompletedDate(timeInfo.isoDate());
         target.setCompletedBy(actor);
         diamondRepository.save(target);
@@ -370,7 +390,7 @@ public class DiamondService {
                 ? principal.getName()
                 : nonEmptyOrDefault(str(data.get("workerName")).trim(), "Worker");
 
-        target.setStatus("DEPOSITED");
+        applyStatus(target, "DEPOSITED");
         target.setDepositedDate(timeInfo.isoDate());
         diamondRepository.save(target);
 
@@ -407,7 +427,7 @@ public class DiamondService {
         target.setActualWeight(actualWeight);
         target.setVerifiedDate(timeInfo.isoDate());
         target.setVerifiedBy(verifiedBy);
-        target.setStatus(newStatus);
+        applyStatus(target, newStatus);
         if (!remarks.isEmpty()) {
             target.setRemarks(remarks);
         }
@@ -450,7 +470,7 @@ public class DiamondService {
         target.setActualWeight(null);
         target.setVerifiedDate(timeInfo.isoDate());
         target.setVerifiedBy(returnedBy);
-        target.setStatus("WORKER RETURN");
+        applyStatus(target, "WORKER RETURN");
         target.setRemarks(remarks);
         diamondRepository.save(target);
 
@@ -483,6 +503,11 @@ public class DiamondService {
             }
         }
         return target;
+    }
+
+    private void applyStatus(Diamond d, String statusCode) {
+        d.setStatus(statusCode);
+        d.setStatusId(diamondStatusService.resolveStatusId(statusCode));
     }
 
     private Optional<Diamond> findDiamond(String id, String barcode) {

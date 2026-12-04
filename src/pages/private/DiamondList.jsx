@@ -8,7 +8,7 @@ import { useDiamonds } from '../../context/DiamondContext';
 import { Gem, Search, Filter, Eye, ArrowRight, RefreshCw, CheckCircle2, Plus, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Building2, Send, Edit, RotateCcw } from 'lucide-react';
 
 const DiamondList = () => {
-  const { diamonds, companies, workers, updateDiamond } = useDiamonds();
+  const { diamonds, companies, workers, statuses = [], updateDiamond } = useDiamonds();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -55,7 +55,12 @@ const DiamondList = () => {
     if (activeTab === 'worker_return' && d.status !== 'WORKER RETURN') return false;
 
     if (companyFilter && d.companyId !== companyFilter) return false;
-    if (statusFilter && d.status !== statusFilter) return false;
+    if (statusFilter) {
+      const matchedStatus = statuses.find((s) => String(s.id) === String(statusFilter) || s.code === statusFilter);
+      const matchesById = matchedStatus && d.statusId != null && Number(d.statusId) === Number(matchedStatus.id);
+      const matchesByCode = d.status === (matchedStatus ? matchedStatus.code : statusFilter);
+      if (!matchesById && !matchesByCode) return false;
+    }
     if (workerFilter && d.assignedWorkerId !== workerFilter) return false;
     if (barcodeSearch) {
       const q = barcodeSearch.toLowerCase();
@@ -174,16 +179,30 @@ const DiamondList = () => {
               }}
             >
               <option value="">All Statuses</option>
-              <option value="RECEIVED">RECEIVED</option>
-              <option value="ASSIGNED">ASSIGNED</option>
-              <option value="IN PROGRESS">IN PROGRESS</option>
-              <option value="WORK COMPLETED">WORK COMPLETED</option>
-              <option value="DEPOSITED">DEPOSITED</option>
-              <option value="VERIFIED">VERIFIED</option>
-              <option value="COMPLETED">COMPLETED</option>
-              <option value="REWORK">REWORK</option>
-              <option value="RETURNED">RETURNED (Submitted to Co.)</option>
-              <option value="WORKER RETURN">WORKER RETURN (Unable to Work)</option>
+              {statuses.length > 0 ? (
+                statuses.map((st) => (
+                  <option key={st.id} value={st.code}>
+                    {st.code === 'RETURNED'
+                      ? 'RETURNED (Submitted to Co.)'
+                      : st.code === 'WORKER RETURN'
+                        ? 'WORKER RETURN (Unable to Work)'
+                        : st.code}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="RECEIVED">RECEIVED</option>
+                  <option value="ASSIGNED">ASSIGNED</option>
+                  <option value="IN PROGRESS">IN PROGRESS</option>
+                  <option value="WORK COMPLETED">WORK COMPLETED</option>
+                  <option value="DEPOSITED">DEPOSITED</option>
+                  <option value="VERIFIED">VERIFIED</option>
+                  <option value="COMPLETED">COMPLETED</option>
+                  <option value="REWORK">REWORK</option>
+                  <option value="RETURNED">RETURNED (Submitted to Co.)</option>
+                  <option value="WORKER RETURN">WORKER RETURN (Unable to Work)</option>
+                </>
+              )}
             </select>
           </div>
 

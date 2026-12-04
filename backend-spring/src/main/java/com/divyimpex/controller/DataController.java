@@ -3,6 +3,7 @@ package com.divyimpex.controller;
 import com.divyimpex.dto.ApiResponse;
 import com.divyimpex.service.CompanyService;
 import com.divyimpex.service.DiamondService;
+import com.divyimpex.service.DiamondStatusService;
 import com.divyimpex.service.DispatchService;
 import com.divyimpex.service.HistoryService;
 import com.divyimpex.service.WorkerService;
@@ -20,17 +21,20 @@ public class DataController {
     private final CompanyService companyService;
     private final WorkerService workerService;
     private final DiamondService diamondService;
+    private final DiamondStatusService diamondStatusService;
     private final HistoryService historyService;
     private final DispatchService dispatchService;
 
     public DataController(CompanyService companyService,
                           WorkerService workerService,
                           DiamondService diamondService,
+                          DiamondStatusService diamondStatusService,
                           HistoryService historyService,
                           DispatchService dispatchService) {
         this.companyService = companyService;
         this.workerService = workerService;
         this.diamondService = diamondService;
+        this.diamondStatusService = diamondStatusService;
         this.historyService = historyService;
         this.dispatchService = dispatchService;
     }
@@ -42,6 +46,7 @@ public class DataController {
         data.put("companies", companyService.getAll());
         data.put("workers", workerService.getAll());
         data.put("diamonds", diamondService.getAll());
+        data.put("statuses", diamondStatusService.getAll());
         data.put("histories", historyService.getAll());
         data.put("dispatches", dispatchService.getAll());
         return ApiResponse.ok(data);

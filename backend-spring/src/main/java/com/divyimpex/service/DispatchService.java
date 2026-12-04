@@ -31,6 +31,7 @@ public class DispatchService {
     private final DiamondRepository diamondRepository;
     private final CompanyRepository companyRepository;
     private final HistoryRepository historyRepository;
+    private final DiamondStatusService diamondStatusService;
     private final DateTimeUtil dateTimeUtil;
     private final ObjectMapper objectMapper;
 
@@ -38,12 +39,14 @@ public class DispatchService {
                            DiamondRepository diamondRepository,
                            CompanyRepository companyRepository,
                            HistoryRepository historyRepository,
+                           DiamondStatusService diamondStatusService,
                            DateTimeUtil dateTimeUtil,
                            ObjectMapper objectMapper) {
         this.dispatchRepository = dispatchRepository;
         this.diamondRepository = diamondRepository;
         this.companyRepository = companyRepository;
         this.historyRepository = historyRepository;
+        this.diamondStatusService = diamondStatusService;
         this.dateTimeUtil = dateTimeUtil;
         this.objectMapper = objectMapper;
     }
@@ -104,6 +107,7 @@ public class DispatchService {
 
         for (Diamond d : targetDiamonds) {
             d.setStatus("RETURNED");
+            d.setStatusId(diamondStatusService.resolveStatusId("RETURNED"));
             d.setDispatchedDate(effectiveDispatchDate);
             d.setChallanNo(effectiveChallanNo);
             d.setReceiverName(effectiveReceiver);
