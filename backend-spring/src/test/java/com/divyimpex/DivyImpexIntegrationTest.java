@@ -278,5 +278,13 @@ class DivyImpexIntegrationTest {
         mockMvc.perform(delete("/api/users/karan").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.success", is(true)));
+
+        // 15. Logout revokes JWT immediately
+        mockMvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.success", is(true)));
+
+        mockMvc.perform(get("/api/data/initial").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isUnauthorized());
     }
 }

@@ -344,6 +344,7 @@ export const apiService = {
   clearCache: () => {
     cachedInitialData = null;
     lastInitialDataFetchTime = 0;
+    activeMutations.clear();
   },
 
   // Instant boot using Stale-While-Revalidate pattern backed by Spring Boot MySQL API
@@ -920,6 +921,42 @@ export const apiService = {
   // ==================== USER MANAGEMENT & AUTH ====================
   clearAuthTokens: () => {
     clearAuthTokens();
+  },
+
+  logoutSession: () => {
+    const token = getSessionToken();
+    const portalToken = (() => {
+      try {
+        return sessionStorage.getItem(PORTAL_TOKEN_KEY) || '';
+      } catch {
+        return '';
+      }
+    })();
+
+    if (isRemoteApiEnabled()) {
+      [token, portalToken].filter((t, idx, arr) => t && arr.indexOf(t) === idx).forEach((t) => {
+        fetch(`${API_BASE_URL}/auth/logout`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${t}` },
+        }).catch(() => {});
+      });
+    }
+
+    clearAuthTokens();
+    apiService.clearCache();
+    try {
+      [
+        'divy_app_cache_v2',
+        STORAGE_KEYS.COMPANIES,
+        STORAGE_KEYS.WORKERS,
+        STORAGE_KEYS.DIAMONDS,
+        STORAGE_KEYS.STATUSES,
+        STORAGE_KEYS.HISTORIES,
+        STORAGE_KEYS.DISPATCHES,
+      ].forEach((k) => localStorage.removeItem(k));
+    } catch {
+      // Ignore storage errors
+    }
   },
 
   loginUser: async (username, password) => {

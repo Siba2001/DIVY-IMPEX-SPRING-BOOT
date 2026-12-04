@@ -123,15 +123,18 @@ export const DiamondProvider = ({ children }) => {
       setCompanies([]);
       setWorkers([]);
       setDiamonds([]);
+      setStatuses([]);
       setDispatches([]);
       setSyncError(null);
       setLoading(false);
+      apiService.clearCache();
       try {
         localStorage.removeItem(CACHE_KEY);
         [
           STORAGE_KEYS.COMPANIES,
           STORAGE_KEYS.WORKERS,
           STORAGE_KEYS.DIAMONDS,
+          STORAGE_KEYS.STATUSES,
           STORAGE_KEYS.HISTORIES,
           STORAGE_KEYS.DISPATCHES,
         ].forEach((k) => localStorage.removeItem(k));

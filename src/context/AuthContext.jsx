@@ -91,7 +91,7 @@ export const AuthProvider = ({ children }) => {
   const performAutoLogout = useCallback((reasonMessage) => {
     setUser(null);
     setUsers([]);
-    apiService.clearAuthTokens();
+    apiService.logoutSession();
     localStorage.removeItem(AUTH_SESSION_KEY);
     localStorage.removeItem(LAST_ACTIVITY_KEY);
     localStorage.removeItem(USERS_CACHE_KEY);
@@ -104,7 +104,7 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(() => {
     setUser(null);
     setUsers([]);
-    apiService.clearAuthTokens();
+    apiService.logoutSession();
     localStorage.removeItem(AUTH_SESSION_KEY);
     localStorage.removeItem(LAST_ACTIVITY_KEY);
     localStorage.removeItem(SESSION_NOTICE_KEY);
