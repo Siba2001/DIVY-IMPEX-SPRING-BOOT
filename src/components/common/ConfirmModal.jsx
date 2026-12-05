@@ -13,6 +13,9 @@ const ConfirmModal = ({
   onConfirm,
   onCancel,
   onClose,
+  errorMessage = '',
+  secondaryActionText = '',
+  onSecondaryAction,
   isSubmitting = false,
   isLoading = false
 }) => {
@@ -92,10 +95,15 @@ const ConfirmModal = ({
           {/* Body */}
           <div className="modal-body p-4 pt-3 text-secondary" style={{ fontSize: '0.925rem', lineHeight: '1.5' }}>
             {message}
+            {errorMessage && (
+              <div className="alert alert-danger small mt-3 mb-0 py-2 px-3 border-danger-subtle">
+                {errorMessage}
+              </div>
+            )}
           </div>
 
           {/* Footer */}
-          <div className="p-3 px-4 bg-light border-top d-flex align-items-center justify-content-end gap-2">
+          <div className="p-3 px-4 bg-light border-top d-flex flex-wrap align-items-center justify-content-end gap-2">
             {handleCancel && (
               <button
                 type="button"
@@ -104,6 +112,16 @@ const ConfirmModal = ({
                 disabled={loading}
               >
                 {cancelText}
+              </button>
+            )}
+            {secondaryActionText && onSecondaryAction && (
+              <button
+                type="button"
+                className="btn btn-sm btn-warning text-dark rounded-pill px-3 py-1.5 font-heading fw-bold shadow-sm"
+                onClick={onSecondaryAction}
+                disabled={loading}
+              >
+                {secondaryActionText}
               </button>
             )}
             <button

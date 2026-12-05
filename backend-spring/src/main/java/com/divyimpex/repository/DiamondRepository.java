@@ -10,4 +10,6 @@ public interface DiamondRepository extends JpaRepository<Diamond, String> {
     Optional<Diamond> findFirstByBarcodeIgnoreCase(String barcode);
     List<Diamond> findByStatusId(Integer statusId);
     List<Diamond> findByStatusIgnoreCase(String status);
+    long countByAssignedWorkerId(String assignedWorkerId);
+    long countByCompanyId(String companyId);
 }

@@ -279,7 +279,7 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Change Password for any user (stored in Database with SHA-256)
+  // Change Password for any user (stored in Database with BCrypt)
   const changeUserPassword = async (username, newPassword) => {
     const cleanUser = String(username || '').trim().toLowerCase();
     const cleanPass = String(newPassword || '').trim();
@@ -291,7 +291,21 @@ export const AuthProvider = ({ children }) => {
     try {
       const result = await apiService.changeUserPassword(cleanUser, cleanPass);
       if (result && result.success) {
-        return { success: true, message: result.message || `Password for "${cleanUser}" updated successfully!` };
+        const targetUserObj = users.find((u) => String(u.username || '').trim().toLowerCase() === cleanUser);
+        const targetRole = String(result.role || targetUserObj?.role || '').trim().toLowerCase();
+        const isCurrentUser = !!(user && String(user.username || '').trim().toLowerCase() === cleanUser);
+        const isAdminAccount = targetRole === 'admin';
+
+        if (isCurrentUser || isAdminAccount) {
+          performAutoLogout('Password updated successfully. Your session and credentials have been cleared—please sign in again.');
+          return {
+            success: true,
+            loggedOut: true,
+            message: result.message || `Password for "${cleanUser}" updated successfully!`
+          };
+        }
+
+        return { success: true, loggedOut: false, message: result.message || `Password for "${cleanUser}" updated successfully!` };
       }
       return { success: false, message: result?.message || 'Failed to update password in database.' };
     } catch (err) {

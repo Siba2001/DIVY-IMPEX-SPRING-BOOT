@@ -2,6 +2,8 @@ package com.divyimpex.service;
 
 import com.divyimpex.entity.Company;
 import com.divyimpex.repository.CompanyRepository;
+import com.divyimpex.repository.DiamondRepository;
+import com.divyimpex.repository.DispatchRepository;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -13,9 +15,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class CompanyService {
 
     private final CompanyRepository companyRepository;
+    private final DiamondRepository diamondRepository;
+    private final DispatchRepository dispatchRepository;
 
-    public CompanyService(CompanyRepository companyRepository) {
+    public CompanyService(CompanyRepository companyRepository,
+                          DiamondRepository diamondRepository,
+                          DispatchRepository dispatchRepository) {
         this.companyRepository = companyRepository;
+        this.diamondRepository = diamondRepository;
+        this.dispatchRepository = dispatchRepository;
     }
 
     public List<Company> getAll() {
@@ -73,11 +81,24 @@ public class CompanyService {
 
     @Transactional
     public Map<String, Object> deleteCompany(String id) {
-        boolean exists = companyRepository.existsById(id);
-        if (exists) {
-            companyRepository.deleteById(id);
+        Company existing = companyRepository.findById(id).orElse(null);
+        if (existing == null) {
+            return Map.of("id", id, "deleted", false);
         }
-        return Map.of("id", id, "deleted", exists);
+
+        long diamondCount = diamondRepository.countByCompanyId(id);
+        long dispatchCount = dispatchRepository.countByCompanyId(id);
+
+        if (diamondCount > 0 || dispatchCount > 0) {
+            throw new IllegalStateException(
+                    "Cannot delete company \"" + existing.getName() + "\" because it has "
+                            + diamondCount + " diamond(s) and "
+                            + dispatchCount + " dispatch record(s) in history. Mark the company as INACTIVE instead."
+            );
+        }
+
+        companyRepository.deleteById(id);
+        return Map.of("id", id, "deleted", true);
     }
 
     private String cleanPhone(Object val) {

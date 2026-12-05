@@ -2,6 +2,9 @@ package com.divyimpex.service;
 
 import com.divyimpex.entity.Worker;
 import com.divyimpex.entity.WorkerRateHistory;
+import com.divyimpex.repository.DiamondRepository;
+import com.divyimpex.repository.WorkerDepositEarningRepository;
+import com.divyimpex.repository.WorkerPaymentRepository;
 import com.divyimpex.repository.WorkerRateHistoryRepository;
 import com.divyimpex.repository.WorkerRepository;
 import java.math.BigDecimal;
@@ -18,11 +21,20 @@ public class WorkerService {
 
     private final WorkerRepository workerRepository;
     private final WorkerRateHistoryRepository rateHistoryRepository;
+    private final DiamondRepository diamondRepository;
+    private final WorkerDepositEarningRepository earningRepository;
+    private final WorkerPaymentRepository paymentRepository;
 
     public WorkerService(WorkerRepository workerRepository,
-                         WorkerRateHistoryRepository rateHistoryRepository) {
+                         WorkerRateHistoryRepository rateHistoryRepository,
+                         DiamondRepository diamondRepository,
+                         WorkerDepositEarningRepository earningRepository,
+                         WorkerPaymentRepository paymentRepository) {
         this.workerRepository = workerRepository;
         this.rateHistoryRepository = rateHistoryRepository;
+        this.diamondRepository = diamondRepository;
+        this.earningRepository = earningRepository;
+        this.paymentRepository = paymentRepository;
     }
 
     public List<Worker> getAll() {
@@ -103,11 +115,27 @@ public class WorkerService {
 
     @Transactional
     public Map<String, Object> deleteWorker(String id) {
-        boolean exists = workerRepository.existsById(id);
-        if (exists) {
-            workerRepository.deleteById(id);
+        Worker existing = workerRepository.findById(id).orElse(null);
+        if (existing == null) {
+            return Map.of("id", id, "deleted", false);
         }
-        return Map.of("id", id, "deleted", exists);
+
+        long diamondCount = diamondRepository.countByAssignedWorkerId(id);
+        long earningCount = earningRepository.countByWorkerId(id);
+        long paymentCount = paymentRepository.countByWorkerId(id);
+
+        if (diamondCount > 0 || earningCount > 0 || paymentCount > 0) {
+            throw new IllegalStateException(
+                    "Cannot delete worker \"" + existing.getName() + "\" because they have "
+                            + diamondCount + " diamond assignment(s), "
+                            + earningCount + " deposit earning record(s), and "
+                            + paymentCount + " payment record(s). Mark the worker as INACTIVE instead."
+            );
+        }
+
+        rateHistoryRepository.deleteByWorkerId(id);
+        workerRepository.deleteById(id);
+        return Map.of("id", id, "deleted", true);
     }
 
     private void recordRateHistory(String workerId, BigDecimal rate, String updatedBy, String remarks) {

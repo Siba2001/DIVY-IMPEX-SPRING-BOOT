@@ -25,11 +25,12 @@ import {
 const WorkerDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { workers, diamonds, deleteWorker } = useDiamonds();
+  const { workers, diamonds, updateWorker, deleteWorker } = useDiamonds();
 
   const [selectedDiamond, setSelectedDiamond] = useState(null);
   const [isTimelineOpen, setIsTimelineOpen] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Pagination & Filtering state
@@ -93,12 +94,26 @@ const WorkerDetails = () => {
 
   const confirmDeleteWorker = async () => {
     setIsDeleting(true);
+    setDeleteError('');
     try {
       await deleteWorker(worker.id);
       setShowDeleteModal(false);
       navigate('/workers');
     } catch (err) {
-      console.error('Failed to delete worker', err);
+      setDeleteError(err?.message || 'Failed to delete worker.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleDeactivateWorker = async () => {
+    setIsDeleting(true);
+    setDeleteError('');
+    try {
+      await updateWorker(worker.id, { ...worker, status: 'INACTIVE' });
+      setShowDeleteModal(false);
+    } catch (err) {
+      setDeleteError(err?.message || 'Failed to mark worker as inactive.');
     } finally {
       setIsDeleting(false);
     }
@@ -407,8 +422,16 @@ const WorkerDetails = () => {
       {/* Delete Confirmation Modal */}
       <ConfirmModal
         isOpen={showDeleteModal}
-        onClose={() => !isDeleting && setShowDeleteModal(false)}
+        onClose={() => {
+          if (!isDeleting) {
+            setShowDeleteModal(false);
+            setDeleteError('');
+          }
+        }}
         onConfirm={confirmDeleteWorker}
+        errorMessage={deleteError}
+        secondaryActionText={deleteError && worker.status !== 'INACTIVE' ? 'Mark Inactive Instead' : ''}
+        onSecondaryAction={handleDeactivateWorker}
         isLoading={isDeleting}
         title="Delete Artisan Worker"
         message={`Are you sure you want to permanently delete artisan "${worker.name}" (${worker.employeeId || 'ID Pending'})?${totalAssigned > 0

@@ -14,6 +14,7 @@ const Workers = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingWorker, setEditingWorker] = useState(null);
   const [workerToDelete, setWorkerToDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -115,17 +116,33 @@ const Workers = () => {
 
   const handleDeleteWorker = (w, e) => {
     e.stopPropagation();
+    setDeleteError('');
     setWorkerToDelete(w);
   };
 
   const confirmDeleteWorker = async () => {
     if (!workerToDelete) return;
     setIsDeleting(true);
+    setDeleteError('');
     try {
       await deleteWorker(workerToDelete.id);
       setWorkerToDelete(null);
     } catch (err) {
-      console.error('Failed to delete worker', err);
+      setDeleteError(err?.message || 'Failed to delete worker.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleDeactivateWorker = async () => {
+    if (!workerToDelete) return;
+    setIsDeleting(true);
+    setDeleteError('');
+    try {
+      await updateWorker(workerToDelete.id, { ...workerToDelete, status: 'INACTIVE' });
+      setWorkerToDelete(null);
+    } catch (err) {
+      setDeleteError(err?.message || 'Failed to mark worker as inactive.');
     } finally {
       setIsDeleting(false);
     }
@@ -464,8 +481,16 @@ const Workers = () => {
       {workerToDelete && (
         <ConfirmModal
           isOpen={!!workerToDelete}
-          onClose={() => !isDeleting && setWorkerToDelete(null)}
+          onClose={() => {
+            if (!isDeleting) {
+              setWorkerToDelete(null);
+              setDeleteError('');
+            }
+          }}
           onConfirm={confirmDeleteWorker}
+          errorMessage={deleteError}
+          secondaryActionText={deleteError && workerToDelete.status !== 'INACTIVE' ? 'Mark Inactive Instead' : ''}
+          onSecondaryAction={handleDeactivateWorker}
           isLoading={isDeleting}
           title="Delete Artisan Worker"
           message={`Are you sure you want to permanently delete artisan worker "${workerToDelete.name}" (${workerToDelete.employeeId || 'ID Pending'})?${

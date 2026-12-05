@@ -2,16 +2,22 @@ package com.divyimpex.service;
 
 import com.divyimpex.entity.Company;
 import com.divyimpex.entity.Diamond;
+import com.divyimpex.entity.Dispatch;
 import com.divyimpex.entity.History;
 import com.divyimpex.entity.Worker;
 import com.divyimpex.repository.CompanyRepository;
 import com.divyimpex.repository.DiamondRepository;
+import com.divyimpex.repository.DispatchRepository;
 import com.divyimpex.repository.HistoryRepository;
 import com.divyimpex.repository.WorkerRepository;
 import com.divyimpex.security.UserPrincipal;
 import com.divyimpex.util.DateTimeUtil;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -31,28 +37,41 @@ public class DiamondService {
     private final CompanyRepository companyRepository;
     private final WorkerRepository workerRepository;
     private final HistoryRepository historyRepository;
+    private final DispatchRepository dispatchRepository;
     private final DiamondStatusService diamondStatusService;
     private final WorkerPaymentService workerPaymentService;
     private final DateTimeUtil dateTimeUtil;
+    private final ObjectMapper objectMapper;
 
     public DiamondService(DiamondRepository diamondRepository,
                           CompanyRepository companyRepository,
                           WorkerRepository workerRepository,
                           HistoryRepository historyRepository,
+                          DispatchRepository dispatchRepository,
                           DiamondStatusService diamondStatusService,
                           WorkerPaymentService workerPaymentService,
-                          DateTimeUtil dateTimeUtil) {
+                          DateTimeUtil dateTimeUtil,
+                          ObjectMapper objectMapper) {
         this.diamondRepository = diamondRepository;
         this.companyRepository = companyRepository;
         this.workerRepository = workerRepository;
         this.historyRepository = historyRepository;
+        this.dispatchRepository = dispatchRepository;
         this.diamondStatusService = diamondStatusService;
         this.workerPaymentService = workerPaymentService;
         this.dateTimeUtil = dateTimeUtil;
+        this.objectMapper = objectMapper;
     }
 
     public List<Diamond> getAll() {
-        return diamondRepository.findAll();
+        List<Diamond> all = diamondRepository.findAll();
+        boolean needsRecovery = all.stream().anyMatch(d ->
+                "RETURNED".equalsIgnoreCase(str(d.getStatus()))
+                && (d.getDispatchedDate() == null || d.getDispatchedDate().isBlank()));
+        if (needsRecovery) {
+            recoverReturnedDispatchDates(all);
+        }
+        return all;
     }
 
     public List<Diamond> getByStatusId(Integer statusId) {
@@ -512,6 +531,62 @@ public class DiamondService {
             }
         }
         return target;
+    }
+
+    private void recoverReturnedDispatchDates(List<Diamond> diamonds) {
+        Map<String, String[]> fromDispatchById = new java.util.HashMap<>();
+        Map<String, String[]> fromDispatchByBarcode = new java.util.HashMap<>();
+        for (Dispatch dp : dispatchRepository.findAll()) {
+            String dDate = str(dp.getDispatchDate()).trim();
+            String challan = str(dp.getChallanNo()).trim();
+            if (dDate.isEmpty() || dp.getDiamondsSnapshot() == null || dp.getDiamondsSnapshot().isBlank()) continue;
+            try {
+                List<Map<String, Object>> snaps = objectMapper.readValue(dp.getDiamondsSnapshot(), new TypeReference<>() {});
+                for (Map<String, Object> s : snaps) {
+                    String id = str(s.get("id")).trim();
+                    String bc = str(s.get("barcode")).trim().toUpperCase(Locale.ROOT);
+                    if (!id.isEmpty()) fromDispatchById.put(id, new String[]{dDate, challan});
+                    if (!bc.isEmpty()) fromDispatchByBarcode.put(bc, new String[]{dDate, challan});
+                }
+            } catch (Exception ignored) {}
+        }
+
+        Map<String, String> fromHistById = new java.util.HashMap<>();
+        Map<String, String> fromHistByBarcode = new java.util.HashMap<>();
+        DateTimeFormatter histFmt = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH);
+        for (History h : historyRepository.findAll()) {
+            if (!"Submitted to Company".equalsIgnoreCase(str(h.getAction()).trim())) continue;
+            String rawDate = str(h.getDate()).trim();
+            String iso = rawDate;
+            try {
+                if (!rawDate.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                    iso = LocalDate.parse(rawDate, histFmt).toString();
+                }
+            } catch (Exception ignored) {}
+            if (!iso.matches("\\d{4}-\\d{2}-\\d{2}")) continue;
+            String dId = str(h.getDiamondId()).trim();
+            String bc = str(h.getBarcode()).trim().toUpperCase(Locale.ROOT);
+            if (!dId.isEmpty()) fromHistById.put(dId, iso);
+            if (!bc.isEmpty()) fromHistByBarcode.put(bc, iso);
+        }
+
+        for (Diamond d : diamonds) {
+            if (!"RETURNED".equalsIgnoreCase(str(d.getStatus()))) continue;
+            if (d.getDispatchedDate() != null && !d.getDispatchedDate().isBlank()) continue;
+            String bc = str(d.getBarcode()).trim().toUpperCase(Locale.ROOT);
+            String[] dpMatch = fromDispatchById.getOrDefault(d.getId(), fromDispatchByBarcode.get(bc));
+            if (dpMatch != null) {
+                d.setDispatchedDate(dpMatch[0]);
+                if ((d.getChallanNo() == null || d.getChallanNo().isBlank()) && !dpMatch[1].isEmpty()) {
+                    d.setChallanNo(dpMatch[1]);
+                }
+            } else {
+                String histDate = fromHistById.getOrDefault(d.getId(), fromHistByBarcode.get(bc));
+                if (histDate != null) {
+                    d.setDispatchedDate(histDate);
+                }
+            }
+        }
     }
 
     private void applyStatus(Diamond d, String statusCode) {

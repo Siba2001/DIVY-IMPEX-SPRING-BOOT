@@ -47,6 +47,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
                 try {
                     Claims claims = jwtTokenProvider.parseClaims(token);
+                    Long iatMs = claims.get("iatMs", Long.class);
+                    long issuedAtMillis = iatMs != null
+                            ? iatMs
+                            : (claims.getIssuedAt() != null ? claims.getIssuedAt().getTime() : 0L);
+                    String tokenUsername = claims.get("username", String.class);
+                    if (tokenRevocationService.isUserTokenRevoked(tokenUsername, issuedAtMillis)) {
+                        SecurityContextHolder.clearContext();
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
                     boolean isPortalSession = Boolean.TRUE.equals(claims.get("isPortalSession", Boolean.class));
 
                     UserPrincipal principal;

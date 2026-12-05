@@ -2,6 +2,7 @@ package com.divyimpex.service;
 
 import com.divyimpex.entity.User;
 import com.divyimpex.repository.UserRepository;
+import com.divyimpex.security.TokenRevocationService;
 import com.divyimpex.util.DateTimeUtil;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,13 +22,16 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final DateTimeUtil dateTimeUtil;
+    private final TokenRevocationService tokenRevocationService;
 
     public UserService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
-                       DateTimeUtil dateTimeUtil) {
+                       DateTimeUtil dateTimeUtil,
+                       TokenRevocationService tokenRevocationService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.dateTimeUtil = dateTimeUtil;
+        this.tokenRevocationService = tokenRevocationService;
     }
 
     public List<Map<String, Object>> getUsers() {
@@ -100,9 +104,12 @@ public class UserService {
         User target = targetOpt.get();
         target.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(target);
+        tokenRevocationService.revokeAllForUser(target.getUsername());
 
         return Map.of(
                 "success", true,
+                "username", target.getUsername(),
+                "role", target.getRole() != null ? target.getRole().toLowerCase(Locale.ROOT) : "worker",
                 "message", "Password for \"" + target.getUsername() + "\" successfully updated in database!"
         );
     }

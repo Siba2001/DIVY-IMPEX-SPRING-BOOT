@@ -1032,10 +1032,10 @@ const CompanySubmission = () => {
                         >
                           <div className="text-end">
                             <span className="text-uppercase text-muted d-block fw-semibold" style={{ fontSize: '0.65rem', letterSpacing: '0.04em' }}>
-                              Returned Weight
+                              Original Weight
                             </span>
                             <span className="font-heading fw-bold text-navy" style={{ fontSize: '0.95rem' }}>
-                              {parseFloat(dp.totalActualWeight || 0).toFixed(3)}{' '}
+                              {parseFloat(dp.totalOriginalWeight || 0).toFixed(3)}{' '}
                               <span className="small text-muted fw-normal" style={{ fontSize: '0.72rem' }}>ct</span>
                             </span>
                           </div>
@@ -1225,13 +1225,23 @@ const CompanySubmission = () => {
                         </strong>
                       </div>
                       <div className="col-sm-6">
-                        <small className="text-muted d-block">Total Polished Carat Weight:</small>
-                        <strong className="font-heading text-navy fs-5">
-                          {selectedCalculations.actualWeight.toFixed(3)} ct
-                        </strong>
-                        <span className="small text-muted ms-2">
-                          (Orig: {selectedCalculations.origWeight.toFixed(3)} ct)
-                        </span>
+                        <small className="text-muted d-block mb-1">Total Original Carat Weight:</small>
+                        <div className="d-flex flex-wrap align-items-center gap-2">
+                          <span
+                            className="badge font-monospace fw-bold px-2.5 py-1.5"
+                            style={{
+                              backgroundColor: '#DCFCE7',
+                              color: '#15803D',
+                              border: '1px solid #86EFAC',
+                              fontSize: '1.2rem'
+                            }}
+                          >
+                            {selectedCalculations.origWeight.toFixed(3)} ct
+                          </span>
+                          <span className="small text-muted">
+                            (Polished: {selectedCalculations.actualWeight.toFixed(3)} ct)
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>

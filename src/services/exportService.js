@@ -329,6 +329,8 @@ export const exportShapeMatrixExcel = (
     fromDate = '',
     toDate = '',
     generatedBy = 'Admin Manager',
+    dateColumnLabel = 'Received Date',
+    statusLabel = 'All Active Stock',
     shapes = [],
     rows = [],
     grandTotal = {}
@@ -350,7 +352,7 @@ export const exportShapeMatrixExcel = (
   const dateFormatted = now.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const timeFormatted = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
 
-  const filterSummary = `Company: ${companyName}${companyCode ? ` (${companyCode})` : ''}   |   Date Scope: ${fromDate || 'Start'} to ${toDate || 'Present'}   |   Status: All Active Stock`;
+  const filterSummary = `Company: ${companyName}${companyCode ? ` (${companyCode})` : ''}   |   Date Scope (${dateColumnLabel}): ${fromDate || 'Start'} to ${toDate || 'Present'}   |   Status: ${statusLabel}`;
 
   const matrixAoa = [
     // Row 0: Executive Corporate Banner
@@ -368,7 +370,7 @@ export const exportShapeMatrixExcel = (
     // Row 4: Table Column Headers
     [
       'Sr No',
-      'Date',
+      dateColumnLabel,
       'Total Pcs',
       ...validShapes.map((s) => `${s.toUpperCase()} (Pcs / Carats)`),
       'Total Weight (ct)'
@@ -504,6 +506,7 @@ export const exportShapeMatrixExcel = (
     [
       'Sr No',
       'Received Date',
+      'Return Date',
       'Barcode Number',
       'Rough Cut No',
       'Client Company',
@@ -535,7 +538,8 @@ export const exportShapeMatrixExcel = (
 
       itemAoa.push([
         itemIdx++,
-        r.date,
+        d.receivedDate || r.date || '—',
+        d.dispatchedDate || '—',
         String(d.barcode || ''),
         d.roughCutNo || '—',
         d.companyName || companyName,
@@ -554,6 +558,7 @@ export const exportShapeMatrixExcel = (
   itemAoa.push([
     'TOTAL',
     'GRAND TOTAL SUMMARY',
+    '',
     `${totalItemsCount} Diamonds`,
     '',
     `${companyName}`,
@@ -566,13 +571,13 @@ export const exportShapeMatrixExcel = (
 
   const wsItems = XLSX.utils.aoa_to_sheet(itemAoa);
   wsItems['!merges'] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } },
-    { s: { r: 2, c: 0 }, e: { r: 2, c: 9 } }
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 10 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 10 } },
+    { s: { r: 2, c: 0 }, e: { r: 2, c: 10 } }
   ];
 
   // Apply Styles to Sheet 2 Cells
-  for (let c = 0; c <= 9; c++) {
+  for (let c = 0; c <= 10; c++) {
     const ref0 = XLSX.utils.encode_cell({ r: 0, c });
     if (!wsItems[ref0]) wsItems[ref0] = { t: 's', v: '' };
     wsItems[ref0].s = STYLES.titleBanner;
@@ -593,12 +598,12 @@ export const exportShapeMatrixExcel = (
 
   // Sheet 2 Data Rows
   for (let r = 5; r < itemTotalRowIdx; r++) {
-    for (let c = 0; c <= 9; c++) {
+    for (let c = 0; c <= 10; c++) {
       const ref = XLSX.utils.encode_cell({ r, c });
       if (wsItems[ref]) {
-        if (c === 0 || c === 2 || c === 9) {
+        if (c === 0 || c === 3 || c === 10) {
           wsItems[ref].s = STYLES.dataCellCenter;
-        } else if (c === 6 || c === 7) {
+        } else if (c === 7 || c === 8) {
           wsItems[ref].s = STYLES.dataCellRight;
         } else {
           wsItems[ref].s = STYLES.dataCellLeft;
@@ -608,10 +613,10 @@ export const exportShapeMatrixExcel = (
   }
 
   // Sheet 2 Grand Total Row
-  for (let c = 0; c <= 9; c++) {
+  for (let c = 0; c <= 10; c++) {
     const ref = XLSX.utils.encode_cell({ r: itemTotalRowIdx, c });
     if (wsItems[ref]) {
-      if (c === 6 || c === 7) {
+      if (c === 7 || c === 8) {
         wsItems[ref].s = STYLES.summaryTotalRight;
       } else if (c === 1) {
         wsItems[ref].s = STYLES.summaryTotalLeft;
@@ -624,6 +629,7 @@ export const exportShapeMatrixExcel = (
   wsItems['!cols'] = [
     { wch: 8 },  // Sr No
     { wch: 15 }, // Received Date
+    { wch: 15 }, // Return Date
     { wch: 20 }, // Barcode
     { wch: 16 }, // Rough Cut No
     { wch: 24 }, // Company

@@ -187,6 +187,43 @@ const setItem = (key, data) => {
   } catch (e) { }
 };
 
+const MONTHS_MAP = {
+  jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+  jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12'
+};
+
+// Local-timezone-safe yyyy-MM-dd normalizer (avoids UTC .toISOString() day-shifts)
+export const normalizeLocalDate = (raw) => {
+  if (raw === null || raw === undefined) return '';
+  const s = String(raw).trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const isoPrefix = s.match(/^(\d{4}-\d{2}-\d{2})T/);
+  if (isoPrefix) {
+    const dt = new Date(s);
+    if (!Number.isNaN(dt.getTime())) {
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    return isoPrefix[1];
+  }
+  const dmyText = s.match(/^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})$/);
+  if (dmyText) {
+    const m = MONTHS_MAP[dmyText[2].toLowerCase()];
+    if (m) return `${dmyText[3]}-${m}-${dmyText[1].padStart(2, '0')}`;
+  }
+  const dt = new Date(s);
+  if (!Number.isNaN(dt.getTime())) {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return s;
+};
+
 // Helper: Sanitize & normalize diamond records so roughCutNo and shape are always consistent
 export const normalizeDiamond = (d) => {
   if (!d) return d;
@@ -230,19 +267,71 @@ export const normalizeDiamond = (d) => {
     batchTotalWeight: rawBatchWeight ? parseFloat(rawBatchWeight) : null,
     targetWeight: parsedTarget && !isNaN(parsedTarget) && parsedTarget > 0 ? parsedTarget : (d.targetWeight || null),
     shape: shapeVal,
-    barcode: cleanBarcode
+    barcode: cleanBarcode,
+    receivedDate: d.receivedDate ? normalizeLocalDate(d.receivedDate) : d.receivedDate,
+    dispatchedDate: d.dispatchedDate ? normalizeLocalDate(d.dispatchedDate) : (d.dispatchedDate || null)
   };
 };
 
-// Helper: Recover roughCutNo and targetWeight/perotick/color from historical inward remarks if missing
-export const backfillRoughFromHistories = (diamonds, histories) => {
-  if (!Array.isArray(diamonds) || !Array.isArray(histories)) return diamonds;
+// Helper: Recover roughCutNo, targetWeight/perotick/color, and dispatchedDate/challanNo from histories & dispatches
+export const backfillRoughFromHistories = (diamonds, histories, dispatches = []) => {
+  if (!Array.isArray(diamonds)) return diamonds;
   const roughMap = {};
   const targetMap = {};
   const perotickMap = {};
   const colorMap = {};
+  const dispatchDateMap = {};
+  const challanMap = {};
 
-  histories.forEach((h) => {
+  (Array.isArray(dispatches) ? dispatches : []).forEach((dp) => {
+    const dpDate = normalizeLocalDate(dp.dispatchDate);
+    const ch = dp.challanNo ? String(dp.challanNo).trim() : '';
+    if (!dpDate) return;
+    (dp.diamondIds || []).forEach((id) => {
+      const k = String(id).trim();
+      if (k) {
+        dispatchDateMap[k] = dpDate;
+        if (ch) challanMap[k] = ch;
+      }
+    });
+    (dp.barcodes || []).forEach((bcRaw) => {
+      const bc = String(bcRaw || '').trim().toUpperCase();
+      if (bc) {
+        if (!dispatchDateMap[bc]) dispatchDateMap[bc] = dpDate;
+        if (ch && !challanMap[bc]) challanMap[bc] = ch;
+      }
+    });
+    (dp.diamonds || []).forEach((snap) => {
+      const k = snap.id ? String(snap.id).trim() : '';
+      const bc = String(snap.barcode || '').trim().toUpperCase();
+      if (k) {
+        dispatchDateMap[k] = dpDate;
+        if (ch) challanMap[k] = ch;
+      }
+      if (bc) {
+        if (!dispatchDateMap[bc]) dispatchDateMap[bc] = dpDate;
+        if (ch && !challanMap[bc]) challanMap[bc] = ch;
+      }
+    });
+  });
+
+  (Array.isArray(histories) ? histories : []).forEach((h) => {
+    if (h.barcode && h.action === 'Submitted to Company' && h.date) {
+      const bc = String(h.barcode).trim().toUpperCase();
+      const dKey = h.diamondId ? `${h.diamondId}` : bc;
+      const normDate = normalizeLocalDate(h.date);
+      if (normDate) {
+        if (!dispatchDateMap[dKey]) dispatchDateMap[dKey] = normDate;
+        if (!dispatchDateMap[bc]) dispatchDateMap[bc] = normDate;
+      }
+      if (h.remarks) {
+        const chMatch = String(h.remarks).match(/Challan\s*#([A-Za-z0-9_-]+)/i);
+        if (chMatch && chMatch[1]) {
+          if (!challanMap[dKey]) challanMap[dKey] = chMatch[1];
+          if (!challanMap[bc]) challanMap[bc] = chMatch[1];
+        }
+      }
+    }
     if (h.barcode && h.remarks && typeof h.remarks === 'string') {
       const bc = String(h.barcode).trim().toUpperCase();
       const dKey = h.diamondId ? `${h.diamondId}` : bc;
@@ -292,19 +381,27 @@ export const backfillRoughFromHistories = (diamonds, histories) => {
     const recoveredTarget = d.targetWeight || targetMap[dKey] || targetMap[bc] || null;
     const recoveredPerotick = d.perotick || perotickMap[dKey] || perotickMap[bc] || '';
     const recoveredColor = d.color || d.diamondColor || colorMap[dKey] || colorMap[bc] || '';
+    const recoveredDispatchDate = d.dispatchedDate
+      ? normalizeLocalDate(d.dispatchedDate)
+      : (d.status === 'RETURNED' ? (dispatchDateMap[dKey] || dispatchDateMap[bc] || null) : null);
+    const recoveredChallan = d.challanNo || (d.status === 'RETURNED' ? (challanMap[dKey] || challanMap[bc] || '') : '');
 
     if (
       recoveredRough !== d.roughCutNo ||
       recoveredTarget !== d.targetWeight ||
       recoveredPerotick !== (d.perotick || '') ||
-      recoveredColor !== (d.color || d.diamondColor || '')
+      recoveredColor !== (d.color || d.diamondColor || '') ||
+      recoveredDispatchDate !== (d.dispatchedDate || null) ||
+      recoveredChallan !== (d.challanNo || '')
     ) {
       return {
         ...d,
         roughCutNo: recoveredRough,
         targetWeight: recoveredTarget,
         perotick: recoveredPerotick,
-        color: recoveredColor
+        color: recoveredColor,
+        dispatchedDate: recoveredDispatchDate,
+        challanNo: recoveredChallan
       };
     }
     return d;
@@ -319,7 +416,7 @@ const persistInitialData = (remoteData) => {
   if (!remoteData) return remoteData;
   if (Array.isArray(remoteData.diamonds)) {
     const clean = remoteData.diamonds.map(normalizeDiamond);
-    remoteData.diamonds = backfillRoughFromHistories(clean, remoteData.histories || []);
+    remoteData.diamonds = backfillRoughFromHistories(clean, remoteData.histories || [], remoteData.dispatches || []);
   }
   cachedInitialData = remoteData;
   lastInitialDataFetchTime = Date.now();
@@ -355,14 +452,15 @@ export const apiService = {
     }
 
     const rawHistories = getItem(STORAGE_KEYS.HISTORIES);
+    const rawDispatches = getItem(STORAGE_KEYS.DISPATCHES);
     const rawDiamonds = getItem(STORAGE_KEYS.DIAMONDS).map(normalizeDiamond);
     const localData = {
       companies: getItem(STORAGE_KEYS.COMPANIES),
       workers: getItem(STORAGE_KEYS.WORKERS),
-      diamonds: backfillRoughFromHistories(rawDiamonds, rawHistories),
+      diamonds: backfillRoughFromHistories(rawDiamonds, rawHistories, rawDispatches),
       statuses: getItem(STORAGE_KEYS.STATUSES),
       histories: rawHistories,
-      dispatches: getItem(STORAGE_KEYS.DISPATCHES),
+      dispatches: rawDispatches,
     };
 
     const hasLocal = localData.companies.length > 0 || localData.workers.length > 0 || localData.diamonds.length > 0;

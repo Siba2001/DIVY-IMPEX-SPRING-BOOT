@@ -30,6 +30,7 @@ const Companies = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCompany, setEditingCompany] = useState(null);
   const [companyToDelete, setCompanyToDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -152,15 +153,33 @@ const Companies = () => {
 
   const handleDeleteCompany = (comp, e) => {
     if (e && e.stopPropagation) e.stopPropagation();
+    setDeleteError('');
     setCompanyToDelete(comp);
   };
 
   const handleConfirmDeleteCompany = async () => {
     if (!companyToDelete) return;
     setIsDeleting(true);
+    setDeleteError('');
     try {
       await deleteCompany(companyToDelete.id);
       setCompanyToDelete(null);
+    } catch (err) {
+      setDeleteError(err?.message || 'Failed to delete company.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleDeactivateCompany = async () => {
+    if (!companyToDelete) return;
+    setIsDeleting(true);
+    setDeleteError('');
+    try {
+      await updateCompany(companyToDelete.id, { ...companyToDelete, status: 'INACTIVE' });
+      setCompanyToDelete(null);
+    } catch (err) {
+      setDeleteError(err?.message || 'Failed to mark company as inactive.');
     } finally {
       setIsDeleting(false);
     }
@@ -301,7 +320,7 @@ const Companies = () => {
                 const allCompDiamonds = diamonds.filter((d) => d.companyId === c.id);
                 const compDiamonds = allCompDiamonds.filter((d) => d.status !== 'WORKER RETURN');
                 const workerReturnDiamonds = allCompDiamonds.filter((d) => d.status === 'WORKER RETURN');
-                const totalReceived = compDiamonds.length;
+                const totalReceived = allCompDiamonds.length;
                 const completed = compDiamonds.filter((d) => ['COMPLETED', 'VERIFIED'].includes(d.status)).length;
                 const pending = compDiamonds.filter((d) => ['RECEIVED', 'ASSIGNED', 'DEPOSITED', 'REWORK'].includes(d.status)).length;
                 const workerReturnCount = workerReturnDiamonds.length;
@@ -433,7 +452,7 @@ const Companies = () => {
                       const allCompDiamonds = diamonds.filter((d) => d.companyId === c.id);
                       const compDiamonds = allCompDiamonds.filter((d) => d.status !== 'WORKER RETURN');
                       const workerReturnDiamonds = allCompDiamonds.filter((d) => d.status === 'WORKER RETURN');
-                      const totalReceived = compDiamonds.length;
+                      const totalReceived = allCompDiamonds.length;
                       const completed = compDiamonds.filter((d) => ['COMPLETED', 'VERIFIED'].includes(d.status)).length;
                       const pending = compDiamonds.filter((d) => ['RECEIVED', 'ASSIGNED', 'DEPOSITED', 'REWORK'].includes(d.status)).length;
                       const workerReturnCount = workerReturnDiamonds.length;
@@ -705,8 +724,16 @@ const Companies = () => {
         confirmVariant="danger"
         iconType="delete"
         isSubmitting={isDeleting}
+        errorMessage={deleteError}
+        secondaryActionText={deleteError && companyToDelete?.status !== 'INACTIVE' ? 'Mark Inactive Instead' : ''}
+        onSecondaryAction={handleDeactivateCompany}
         onConfirm={handleConfirmDeleteCompany}
-        onCancel={() => setCompanyToDelete(null)}
+        onCancel={() => {
+          if (!isDeleting) {
+            setCompanyToDelete(null);
+            setDeleteError('');
+          }
+        }}
       />
     </PrivateLayout>
   );

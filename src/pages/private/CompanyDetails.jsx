@@ -32,8 +32,9 @@ const CompanyDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
-  const { companies, diamonds, deleteCompany } = useDiamonds();
+  const { companies, diamonds, updateCompany, deleteCompany } = useDiamonds();
 
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -100,7 +101,7 @@ const CompanyDetails = () => {
 
   const workableDiamonds = companyDiamonds.filter((d) => d.status !== 'WORKER RETURN');
 
-  const totalReceived = workableDiamonds.length;
+  const totalReceived = companyDiamonds.length;
   const totalReceivedWeight = workableDiamonds.reduce((sum, d) => sum + getWeight(d), 0);
 
   const submittedDiamonds = workableDiamonds.filter((d) => d.status === 'RETURNED');
@@ -148,12 +149,13 @@ const CompanyDetails = () => {
     const origW = getWeight(d);
     const effW = getActualOrOrigWeight(d);
 
+    dateWiseMap[dDate].received += 1;
+
     if (d.status === 'WORKER RETURN') {
       dateWiseMap[dDate].workerReturn += 1;
       return;
     }
 
-    dateWiseMap[dDate].received += 1;
     dateWiseMap[dDate].receivedWeight += origW;
 
     if (d.status === 'RETURNED') {
@@ -187,10 +189,26 @@ const CompanyDetails = () => {
 
   const confirmDeleteCompany = async () => {
     setIsDeleting(true);
+    setDeleteError('');
     try {
       await deleteCompany(company.id);
       setShowDeleteModal(false);
       navigate('/companies');
+    } catch (err) {
+      setDeleteError(err?.message || 'Failed to delete company.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleDeactivateCompany = async () => {
+    setIsDeleting(true);
+    setDeleteError('');
+    try {
+      await updateCompany(company.id, { ...company, status: 'INACTIVE' });
+      setShowDeleteModal(false);
+    } catch (err) {
+      setDeleteError(err?.message || 'Failed to mark company as inactive.');
     } finally {
       setIsDeleting(false);
     }
@@ -660,8 +678,16 @@ const CompanyDetails = () => {
       {/* Delete Confirmation Modal */}
       <ConfirmModal
         isOpen={showDeleteModal}
-        onClose={() => !isDeleting && setShowDeleteModal(false)}
+        onClose={() => {
+          if (!isDeleting) {
+            setShowDeleteModal(false);
+            setDeleteError('');
+          }
+        }}
         onConfirm={confirmDeleteCompany}
+        errorMessage={deleteError}
+        secondaryActionText={deleteError && company.status !== 'INACTIVE' ? 'Mark Inactive Instead' : ''}
+        onSecondaryAction={handleDeactivateCompany}
         isLoading={isDeleting}
         title="Delete Client Company"
         message={`Are you sure you want to permanently delete "${company.name}" (${company.code})?${companyDiamonds.length > 0 ? ` WARNING: This company currently has ${companyDiamonds.length} associated diamond records in the system.` : ''} This action cannot be undone.`}

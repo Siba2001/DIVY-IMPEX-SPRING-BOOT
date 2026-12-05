@@ -47,6 +47,7 @@ public class JwtTokenProvider {
                 .claim("name", principal.getName())
                 .claim("workerId", principal.getWorkerId() != null ? principal.getWorkerId() : "")
                 .claim("isPortalSession", principal.isPortalSession())
+                .claim("iatMs", now.getTime())
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(secretKey)

@@ -121,9 +121,15 @@ const AdminCredentials = () => {
       const res = await changeUserPassword(selectedUserForReset, newPassword);
       setSubmitting(false);
       if (res.success) {
-        setPwdMsg({ type: 'success', text: res.message });
         setNewPassword('');
         setConfirmPassword('');
+        if (res.loggedOut) {
+          setIsUnlocked(false);
+          setMasterKeyInput('');
+          navigate('/login', { replace: true });
+          return;
+        }
+        setPwdMsg({ type: 'success', text: res.message });
       } else {
         setPwdMsg({ type: 'danger', text: res.message });
       }
