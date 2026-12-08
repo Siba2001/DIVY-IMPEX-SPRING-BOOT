@@ -24,8 +24,23 @@ import {
   CreditCard,
   Eye,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Gem,
+  Plus
 } from 'lucide-react';
+
+const STANDARD_SHAPES = [
+  'Round',
+  'Princess',
+  'Emerald',
+  'Oval',
+  'Marquise',
+  'Pear',
+  'Cushion',
+  'Radiant',
+  'Asscher',
+  'Heart'
+];
 
 const WorkerPayments = () => {
   const { showToast } = useDiamonds();
@@ -67,6 +82,12 @@ const WorkerPayments = () => {
 
   // Rate History Modal
   const [rateHistoryModal, setRateHistoryModal] = useState(null);
+
+  // Shape-Wise Rates Modal
+  const [shapeRatesModal, setShapeRatesModal] = useState(null);
+  const [shapeRateRows, setShapeRateRows] = useState([]);
+  const [customShapeName, setCustomShapeName] = useState('');
+  const [savingShapeRates, setSavingShapeRates] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -143,6 +164,85 @@ const WorkerPayments = () => {
       setRateHistoryModal({ worker: workerRow, rates: Array.isArray(rates) ? rates : [] });
     } catch (err) {
       showToast(err.message || 'Failed to load rate history', 'danger');
+    }
+  };
+
+  const handleOpenShapeRates = async (workerRow) => {
+    setShapeRatesModal(workerRow);
+    setCustomShapeName('');
+    try {
+      const [existing, pendingData] = await Promise.all([
+        apiService.getWorkerShapeRates(workerRow.workerId),
+        apiService.getWorkerPendingDeposits(workerRow.workerId).catch(() => null)
+      ]);
+      const existingMap = new Map(
+        (Array.isArray(existing) ? existing : []).map((r) => [
+          String(r.shape || '').trim().toLowerCase(),
+          r
+        ])
+      );
+      const merged = STANDARD_SHAPES.map((shape) => {
+        const hit = existingMap.get(shape.toLowerCase());
+        return {
+          shape,
+          ratePerCarat: hit && Number(hit.ratePerCarat) > 0 ? String(hit.ratePerCarat) : ''
+        };
+      });
+      // Append any custom shapes already saved for this worker
+      (Array.isArray(existing) ? existing : []).forEach((r) => {
+        const sName = String(r.shape || '').trim();
+        if (sName && !merged.some((m) => m.shape.toLowerCase() === sName.toLowerCase())) {
+          merged.push({
+            shape: sName,
+            ratePerCarat: Number(r.ratePerCarat) > 0 ? String(r.ratePerCarat) : ''
+          });
+        }
+      });
+      // Also include any shapes found on the worker's pending deposits
+      (pendingData?.deposits || []).forEach((d) => {
+        const sName = String(d.shape || '').trim();
+        if (sName && !merged.some((m) => m.shape.toLowerCase() === sName.toLowerCase())) {
+          merged.push({ shape: sName, ratePerCarat: '' });
+        }
+      });
+      setShapeRateRows(merged);
+    } catch (err) {
+      showToast(err.message || 'Failed to load shape rates', 'danger');
+      setShapeRateRows(STANDARD_SHAPES.map((shape) => ({ shape, ratePerCarat: '' })));
+    }
+  };
+
+  const handleAddCustomShape = () => {
+    const clean = customShapeName.trim();
+    if (!clean) return;
+    if (shapeRateRows.some((r) => r.shape.toLowerCase() === clean.toLowerCase())) {
+      showToast(`Shape "${clean}" is already in the list.`, 'warning');
+      return;
+    }
+    setShapeRateRows((prev) => [...prev, { shape: clean, ratePerCarat: '' }]);
+    setCustomShapeName('');
+  };
+
+  const handleSaveShapeRates = async () => {
+    if (!shapeRatesModal || savingShapeRates) return;
+    setSavingShapeRates(true);
+    try {
+      const payload = shapeRateRows.map((r) => ({
+        shape: r.shape,
+        ratePerCarat: r.ratePerCarat === '' ? 0 : Number(r.ratePerCarat)
+      }));
+      const res = await apiService.saveWorkerShapeRates(shapeRatesModal.workerId, payload);
+      showToast(
+        `Shape-wise rates saved for ${shapeRatesModal.workerName}` +
+        (res?.recalculatedUnpaidCount > 0 ? ` (${res.recalculatedUnpaidCount} unpaid deposits recalculated)` : ''),
+        'success'
+      );
+      setShapeRatesModal(null);
+      await loadAll();
+    } catch (err) {
+      showToast(err.message || 'Failed to save shape-wise rates', 'danger');
+    } finally {
+      setSavingShapeRates(false);
     }
   };
 
@@ -376,7 +476,26 @@ const WorkerPayments = () => {
                         <div className="fw-bold text-navy">{w.workerName}</div>
                         <small className="text-muted">{w.employeeId} • {w.department}</small>
                       </td>
-                      <td className="font-mono fw-semibold">{fmtMoney(w.paymentRate)}/ct</td>
+                      <td>
+                        {Array.isArray(w.shapeRates) && w.shapeRates.length > 0 ? (
+                          <div className="d-flex flex-wrap gap-1">
+                            {w.shapeRates.slice(0, 3).map((sr) => (
+                              <span key={sr.id || sr.shape} className="badge bg-light text-navy border font-mono">
+                                {sr.shape}: {fmtMoney(sr.ratePerCarat)}/ct
+                              </span>
+                            ))}
+                            {w.shapeRates.length > 3 && (
+                              <span className="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">
+                                +{w.shapeRates.length - 3} more
+                              </span>
+                            )}
+                          </div>
+                        ) : Number(w.paymentRate || 0) > 0 ? (
+                          <div className="font-mono fw-semibold">{fmtMoney(w.paymentRate)}/ct</div>
+                        ) : (
+                          <span className="text-muted small">Not set</span>
+                        )}
+                      </td>
                       <td className="text-end font-mono">
                         <strong>{fmtWeight(w.pendingWeight)}</strong>
                         <div className="small text-muted">{w.pendingDepositsCount} deposits</div>
@@ -388,18 +507,24 @@ const WorkerPayments = () => {
                         {w.lastPaymentDate ? `${w.lastPaymentDate} (Cycle #${w.lastPaymentCycle})` : 'No payments yet'}
                       </td>
                       <td>
-                        <span className={`badge ${
-                          w.paymentStatus === 'PENDING'
-                            ? 'bg-warning text-dark'
-                            : w.paymentStatus === 'PAID'
-                              ? 'bg-success'
-                              : 'bg-light text-secondary border'
-                        }`}>
+                        <span className={`badge ${w.paymentStatus === 'PENDING'
+                          ? 'bg-warning text-dark'
+                          : w.paymentStatus === 'PAID'
+                            ? 'bg-success'
+                            : 'bg-light text-secondary border'
+                          }`}>
                           {w.paymentStatus}
                         </span>
                       </td>
                       <td className="text-end">
                         <div className="d-inline-flex gap-2">
+                          <button
+                            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                            title="Manage Shape-Wise Rates"
+                            onClick={() => handleOpenShapeRates(w)}
+                          >
+                            <Gem size={14} /> Shape Rates
+                          </button>
                           <button
                             className="btn btn-sm btn-outline-secondary"
                             title="Rate History"
@@ -548,6 +673,7 @@ const WorkerPayments = () => {
                 <thead className="table-light">
                   <tr>
                     <th>Barcode</th>
+                    <th>Shape</th>
                     <th>Deposited Date</th>
                     <th className="text-end">Deposited Wt</th>
                     <th className="text-end">Applied Rate</th>
@@ -558,6 +684,9 @@ const WorkerPayments = () => {
                   {(pendingDetails.deposits || []).map((d) => (
                     <tr key={d.id}>
                       <td className="font-mono fw-bold">{d.barcode}</td>
+                      <td>
+                        <span className="badge bg-light text-dark border">{d.shape || '-'}</span>
+                      </td>
                       <td className="small">{d.depositedDate}</td>
                       <td className="text-end font-mono">{fmtWeight(d.depositedWeight)}</td>
                       <td className="text-end font-mono">{fmtMoney(d.appliedRate)}/ct</td>
@@ -667,6 +796,7 @@ const WorkerPayments = () => {
                 <thead className="table-light">
                   <tr>
                     <th>Barcode</th>
+                    <th>Shape</th>
                     <th>Deposited Date</th>
                     <th className="text-end">Deposited Wt</th>
                     <th className="text-end">Applied Rate</th>
@@ -677,6 +807,9 @@ const WorkerPayments = () => {
                   {(receiptModal.deposits || []).map((d) => (
                     <tr key={d.id}>
                       <td className="font-mono fw-bold">{d.barcode}</td>
+                      <td>
+                        <span className="badge bg-light text-dark border">{d.shape || '-'}</span>
+                      </td>
                       <td>{d.depositedDate}</td>
                       <td className="text-end font-mono">{fmtWeight(d.depositedWeight)}</td>
                       <td className="text-end font-mono">{fmtMoney(d.appliedRate)}/ct</td>
@@ -736,6 +869,97 @@ const WorkerPayments = () => {
                 )}
               </tbody>
             </table>
+          </div>
+        )}
+      </Modal>
+
+      {/* Shape-Wise Payment Rates Modal */}
+      <Modal
+        isOpen={!!shapeRatesModal}
+        onClose={() => !savingShapeRates && setShapeRatesModal(null)}
+        title={`Shape-Wise Rates — ${shapeRatesModal?.workerName || ''}`}
+        size="md"
+      >
+        {shapeRatesModal && (
+          <div>
+            <div className="alert alert-info small py-2 px-3 mb-3">
+              Set shape-specific per-carat rates (₹/ct) for <strong>{shapeRatesModal.workerName}</strong>.
+              Leave blank or <code>0</code> to clear a shape rate. Saving recalculates pending unpaid deposits without changing already-paid history.
+            </div>
+
+            <div className="table-responsive mb-3" style={{ maxHeight: '320px', overflowY: 'auto' }}>
+              <table className="table table-sm table-bordered align-middle mb-0">
+                <thead className="table-light">
+                  <tr>
+                    <th>Diamond Shape</th>
+                    <th style={{ width: '180px' }}>Rate (₹ / ct)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shapeRateRows.map((row, idx) => (
+                    <tr key={row.shape}>
+                      <td className="fw-semibold">{row.shape}</td>
+                      <td>
+                        <div className="input-group input-group-sm">
+                          <span className="input-group-text">₹</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            className="form-control font-mono"
+                            placeholder="0.00"
+                            value={row.ratePerCarat}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setShapeRateRows((prev) =>
+                                prev.map((r, i) => (i === idx ? { ...r, ratePerCarat: val } : r))
+                              );
+                            }}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="input-group input-group-sm mb-3">
+              <input
+                type="text"
+                className="form-control"
+                placeholder="Add custom shape (e.g. Marquise Cut)"
+                value={customShapeName}
+                onChange={(e) => setCustomShapeName(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-outline-secondary d-inline-flex align-items-center gap-1"
+                onClick={handleAddCustomShape}
+              >
+                <Plus size={14} /> Add Shape
+              </button>
+            </div>
+
+            <div className="d-flex justify-content-end gap-2">
+              <button
+                type="button"
+                className="btn btn-light border"
+                disabled={savingShapeRates}
+                onClick={() => setShapeRatesModal(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-navy text-white fw-bold"
+                style={{ backgroundColor: '#0A192F' }}
+                disabled={savingShapeRates}
+                onClick={handleSaveShapeRates}
+              >
+                {savingShapeRates ? 'Saving...' : 'Save Shape Rates'}
+              </button>
+            </div>
           </div>
         )}
       </Modal>

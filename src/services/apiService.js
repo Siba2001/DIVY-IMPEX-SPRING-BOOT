@@ -624,6 +624,18 @@ export const apiService = {
     return await callApi(`/worker-payments/worker/${encodeURIComponent(workerId)}/rates`, { method: 'GET' }, 'getWorkerRateHistory');
   },
 
+  getWorkerShapeRates: async (workerId) => {
+    return await callApi(`/worker-payments/worker/${encodeURIComponent(workerId)}/shape-rates`, { method: 'GET' }, 'getWorkerShapeRates');
+  },
+
+  saveWorkerShapeRates: async (workerId, rates) => {
+    return await callApi(
+      `/worker-payments/worker/${encodeURIComponent(workerId)}/shape-rates`,
+      { method: 'PUT', body: { rates } },
+      'saveWorkerShapeRates'
+    );
+  },
+
   // ==================== DIAMONDS & STATUSES API ====================
   getStatuses: async () => {
     const statuses = await callApi('/statuses', { method: 'GET' }, 'getStatuses');

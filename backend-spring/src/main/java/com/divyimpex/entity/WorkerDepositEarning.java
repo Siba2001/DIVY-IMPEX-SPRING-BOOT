@@ -24,6 +24,9 @@ public class WorkerDepositEarning {
     @Column(nullable = false, length = 100)
     private String barcode;
 
+    @Column(length = 64)
+    private String shape;
+
     @Column(name = "deposited_date", nullable = false, length = 32)
     private String depositedDate;
 
@@ -56,6 +59,9 @@ public class WorkerDepositEarning {
 
     public String getBarcode() { return barcode; }
     public void setBarcode(String barcode) { this.barcode = barcode; }
+
+    public String getShape() { return shape; }
+    public void setShape(String shape) { this.shape = shape; }
 
     public String getDepositedDate() { return depositedDate; }
     public void setDepositedDate(String depositedDate) { this.depositedDate = depositedDate; }

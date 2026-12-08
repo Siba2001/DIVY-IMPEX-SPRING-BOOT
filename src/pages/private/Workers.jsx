@@ -412,31 +412,6 @@ const Workers = () => {
             )}
           </div>
 
-          <div className="mb-3">
-            <label className="form-label fw-semibold">Payment Rate per Carat (₹/ct)</label>
-            <div className="input-group">
-              <span className="input-group-text bg-light text-muted fw-semibold">₹</span>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                className={`form-control font-mono ${formErrors.paymentRate ? 'is-invalid' : ''}`}
-                placeholder="e.g. 450.00"
-                value={formData.paymentRate}
-                onChange={(e) => {
-                  setFormData({ ...formData, paymentRate: e.target.value });
-                  if (formErrors.paymentRate) setFormErrors({ ...formErrors, paymentRate: null });
-                }}
-              />
-              <span className="input-group-text bg-light text-muted small">/ ct</span>
-            </div>
-            {formErrors.paymentRate ? (
-              <div className="invalid-feedback d-block">{formErrors.paymentRate}</div>
-            ) : (
-              <small className="text-muted d-block mt-1">Used to calculate earnings on completed deposited diamonds (rate changes preserve past history).</small>
-            )}
-          </div>
-
           <div className="mb-4">
             <label className="form-label fw-semibold">Work Status</label>
             <select
@@ -493,11 +468,10 @@ const Workers = () => {
           onSecondaryAction={handleDeactivateWorker}
           isLoading={isDeleting}
           title="Delete Artisan Worker"
-          message={`Are you sure you want to permanently delete artisan worker "${workerToDelete.name}" (${workerToDelete.employeeId || 'ID Pending'})?${
-            diamonds.filter((d) => d.assignedWorkerId === workerToDelete.id).length > 0
-              ? ` WARNING: This artisan currently has ${diamonds.filter((d) => d.assignedWorkerId === workerToDelete.id).length} assigned diamonds in the workshop.`
-              : ''
-          } This action cannot be undone.`}
+          message={`Are you sure you want to permanently delete artisan worker "${workerToDelete.name}" (${workerToDelete.employeeId || 'ID Pending'})?${diamonds.filter((d) => d.assignedWorkerId === workerToDelete.id).length > 0
+            ? ` WARNING: This artisan currently has ${diamonds.filter((d) => d.assignedWorkerId === workerToDelete.id).length} assigned diamonds in the workshop.`
+            : ''
+            } This action cannot be undone.`}
           confirmText="Delete Worker"
           cancelText="Cancel"
           confirmVariant="danger"

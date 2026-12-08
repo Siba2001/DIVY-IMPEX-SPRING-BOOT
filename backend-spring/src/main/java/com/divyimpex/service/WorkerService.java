@@ -7,6 +7,7 @@ import com.divyimpex.repository.WorkerDepositEarningRepository;
 import com.divyimpex.repository.WorkerPaymentRepository;
 import com.divyimpex.repository.WorkerRateHistoryRepository;
 import com.divyimpex.repository.WorkerRepository;
+import com.divyimpex.repository.WorkerShapeRateRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -24,17 +25,20 @@ public class WorkerService {
     private final DiamondRepository diamondRepository;
     private final WorkerDepositEarningRepository earningRepository;
     private final WorkerPaymentRepository paymentRepository;
+    private final WorkerShapeRateRepository shapeRateRepository;
 
     public WorkerService(WorkerRepository workerRepository,
                          WorkerRateHistoryRepository rateHistoryRepository,
                          DiamondRepository diamondRepository,
                          WorkerDepositEarningRepository earningRepository,
-                         WorkerPaymentRepository paymentRepository) {
+                         WorkerPaymentRepository paymentRepository,
+                         WorkerShapeRateRepository shapeRateRepository) {
         this.workerRepository = workerRepository;
         this.rateHistoryRepository = rateHistoryRepository;
         this.diamondRepository = diamondRepository;
         this.earningRepository = earningRepository;
         this.paymentRepository = paymentRepository;
+        this.shapeRateRepository = shapeRateRepository;
     }
 
     public List<Worker> getAll() {
@@ -133,6 +137,7 @@ public class WorkerService {
             );
         }
 
+        shapeRateRepository.deleteByWorkerId(id);
         rateHistoryRepository.deleteByWorkerId(id);
         workerRepository.deleteById(id);
         return Map.of("id", id, "deleted", true);

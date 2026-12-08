@@ -5,11 +5,13 @@ import com.divyimpex.entity.Worker;
 import com.divyimpex.entity.WorkerDepositEarning;
 import com.divyimpex.entity.WorkerPayment;
 import com.divyimpex.entity.WorkerRateHistory;
+import com.divyimpex.entity.WorkerShapeRate;
 import com.divyimpex.repository.DiamondRepository;
 import com.divyimpex.repository.WorkerDepositEarningRepository;
 import com.divyimpex.repository.WorkerPaymentRepository;
 import com.divyimpex.repository.WorkerRateHistoryRepository;
 import com.divyimpex.repository.WorkerRepository;
+import com.divyimpex.repository.WorkerShapeRateRepository;
 import com.divyimpex.security.UserPrincipal;
 import com.divyimpex.util.DateTimeUtil;
 import java.math.BigDecimal;
@@ -39,6 +41,7 @@ public class WorkerPaymentService {
     private final WorkerDepositEarningRepository earningRepository;
     private final WorkerPaymentRepository paymentRepository;
     private final WorkerRateHistoryRepository rateHistoryRepository;
+    private final WorkerShapeRateRepository shapeRateRepository;
     private final DateTimeUtil dateTimeUtil;
 
     public WorkerPaymentService(WorkerRepository workerRepository,
@@ -46,12 +49,14 @@ public class WorkerPaymentService {
                                 WorkerDepositEarningRepository earningRepository,
                                 WorkerPaymentRepository paymentRepository,
                                 WorkerRateHistoryRepository rateHistoryRepository,
+                                WorkerShapeRateRepository shapeRateRepository,
                                 DateTimeUtil dateTimeUtil) {
         this.workerRepository = workerRepository;
         this.diamondRepository = diamondRepository;
         this.earningRepository = earningRepository;
         this.paymentRepository = paymentRepository;
         this.rateHistoryRepository = rateHistoryRepository;
+        this.shapeRateRepository = shapeRateRepository;
         this.dateTimeUtil = dateTimeUtil;
     }
 
@@ -95,12 +100,17 @@ public class WorkerPaymentService {
             return;
         }
 
+        String shape = str(diamond.getShape()).trim();
         BigDecimal depositedWeight = diamond.getWeight() != null
                 ? diamond.getWeight().setScale(4, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
-        BigDecimal currentRate = worker.getPaymentRate() != null
-                ? worker.getPaymentRate().setScale(2, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        List<WorkerShapeRate> shapeRates = shapeRateRepository.findByWorkerIdOrderByShapeAsc(workerId);
+        BigDecimal shapeMatchedRate = resolveShapeRateOnly(shape, shapeRates);
+        BigDecimal currentRate = shapeMatchedRate != null
+                ? shapeMatchedRate
+                : (worker.getPaymentRate() != null
+                        ? worker.getPaymentRate().setScale(2, RoundingMode.HALF_UP)
+                        : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
         String depositedDate = (diamond.getDepositedDate() != null && !diamond.getDepositedDate().isBlank())
                 ? diamond.getDepositedDate()
                 : ((diamond.getVerifiedDate() != null && !diamond.getVerifiedDate().isBlank())
@@ -111,11 +121,15 @@ public class WorkerPaymentService {
             WorkerDepositEarning e = existingOpt.get();
             e.setWorkerId(workerId);
             e.setBarcode(diamond.getBarcode());
+            e.setShape(shape);
             e.setDepositedDate(depositedDate);
             e.setDepositedWeight(depositedWeight);
             if ("VOIDED".equalsIgnoreCase(e.getSettlementStatus())) {
                 e.setAppliedRate(currentRate);
                 e.setSettlementStatus("UNPAID");
+            } else if (shapeMatchedRate != null) {
+                // Always apply matching shape-wise rate on UNPAID deposits
+                e.setAppliedRate(shapeMatchedRate);
             } else if ((e.getAppliedRate() == null || e.getAppliedRate().compareTo(BigDecimal.ZERO) == 0)
                     && currentRate.compareTo(BigDecimal.ZERO) > 0) {
                 e.setAppliedRate(currentRate);
@@ -129,6 +143,7 @@ public class WorkerPaymentService {
             e.setWorkerId(workerId);
             e.setDiamondId(diamond.getId());
             e.setBarcode(diamond.getBarcode());
+            e.setShape(shape);
             e.setDepositedDate(depositedDate);
             e.setDepositedWeight(depositedWeight);
             e.setAppliedRate(currentRate);
@@ -156,6 +171,10 @@ public class WorkerPaymentService {
         List<Worker> workers = workerRepository.findAll();
         List<WorkerDepositEarning> unpaidEarnings = earningRepository.findBySettlementStatus("UNPAID");
         List<WorkerPayment> allPayments = paymentRepository.findAllByOrderByCreatedAtDesc();
+
+        List<WorkerShapeRate> allShapeRates = shapeRateRepository.findAll();
+        Map<String, List<WorkerShapeRate>> shapeRatesByWorker = allShapeRates.stream()
+                .collect(Collectors.groupingBy(WorkerShapeRate::getWorkerId));
 
         Map<String, List<WorkerDepositEarning>> unpaidByWorker = unpaidEarnings.stream()
                 .collect(Collectors.groupingBy(WorkerDepositEarning::getWorkerId));
@@ -205,6 +224,9 @@ public class WorkerPaymentService {
             row.put("phone", w.getPhone());
             row.put("workerStatus", w.getStatus());
             row.put("paymentRate", w.getPaymentRate() != null ? w.getPaymentRate().setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+            row.put("shapeRates", shapeRatesByWorker.getOrDefault(w.getId(), List.of()).stream()
+                    .sorted(Comparator.comparing(WorkerShapeRate::getShape))
+                    .toList());
             row.put("pendingDepositsCount", wUnpaid.size());
             row.put("pendingWeight", pendingWeight);
             row.put("payableAmount", payableAmount);
@@ -303,7 +325,9 @@ public class WorkerPaymentService {
 
         Set<String> appliedRates = new LinkedHashSet<>();
         for (WorkerDepositEarning e : unpaid) {
-            appliedRates.add(e.getAppliedRate().setScale(2, RoundingMode.HALF_UP).toPlainString() + "/ct");
+            String rateStr = e.getAppliedRate().setScale(2, RoundingMode.HALF_UP).toPlainString() + "/ct";
+            String sh = str(e.getShape()).trim();
+            appliedRates.add(sh.isEmpty() ? rateStr : (sh + ": " + rateStr));
         }
         String ratesSummary = String.join(", ", appliedRates);
         if (ratesSummary.length() > 255) {
@@ -388,6 +412,127 @@ public class WorkerPaymentService {
 
     public List<WorkerRateHistory> getWorkerRateHistory(String workerId) {
         return rateHistoryRepository.findByWorkerIdOrderByEffectiveFromDesc(workerId);
+    }
+
+    public List<WorkerShapeRate> getWorkerShapeRates(String workerId) {
+        return shapeRateRepository.findByWorkerIdOrderByShapeAsc(workerId);
+    }
+
+    @Transactional
+    public Map<String, Object> saveWorkerShapeRates(String workerId,
+                                                    List<Map<String, Object>> ratesList,
+                                                    UserPrincipal principal) {
+        Worker worker = workerRepository.findById(workerId)
+                .orElseThrow(() -> new IllegalArgumentException("Worker not found: " + workerId));
+
+        String updatedBy = (principal != null && !str(principal.getName()).isEmpty())
+                ? principal.getName()
+                : "Admin/Supervisor";
+
+        if (ratesList != null) {
+            for (Map<String, Object> entry : ratesList) {
+                String shape = str(entry.get("shape")).trim();
+                if (shape.isEmpty()) {
+                    continue;
+                }
+                BigDecimal rate = parseDecimal(entry.get("ratePerCarat"));
+                Optional<WorkerShapeRate> existingOpt =
+                        shapeRateRepository.findByWorkerIdAndShapeIgnoreCase(workerId, shape);
+
+                if (rate == null || rate.compareTo(BigDecimal.ZERO) <= 0) {
+                    existingOpt.ifPresent(shapeRateRepository::delete);
+                    continue;
+                }
+
+                WorkerShapeRate sr = existingOpt.orElseGet(() -> {
+                    WorkerShapeRate created = new WorkerShapeRate();
+                    created.setId("wsr-" + System.currentTimeMillis() + "-" + UUID.randomUUID().toString().substring(0, 4));
+                    created.setWorkerId(workerId);
+                    return created;
+                });
+                sr.setShape(shape);
+                sr.setRatePerCarat(rate.setScale(2, RoundingMode.HALF_UP));
+                sr.setUpdatedBy(updatedBy);
+                sr.setUpdatedAt(java.time.LocalDateTime.now());
+                shapeRateRepository.save(sr);
+            }
+        }
+
+        // Recalculate UNPAID deposits for this worker using the updated shape rates (never modify PAID history)
+        List<WorkerShapeRate> latestShapeRates = shapeRateRepository.findByWorkerIdOrderByShapeAsc(workerId);
+        List<WorkerDepositEarning> unpaid = earningRepository
+                .findByWorkerIdAndSettlementStatusOrderByDepositedDateAsc(workerId, "UNPAID");
+
+        for (WorkerDepositEarning e : unpaid) {
+            String shape = str(e.getShape()).trim();
+            if (shape.isEmpty() && e.getDiamondId() != null) {
+                shape = diamondRepository.findById(e.getDiamondId())
+                        .map(d -> str(d.getShape()).trim())
+                        .orElse("");
+                e.setShape(shape);
+            }
+            BigDecimal newRate = resolveRateForDiamond(worker, shape, latestShapeRates);
+            e.setAppliedRate(newRate);
+            BigDecimal weight = e.getDepositedWeight() != null
+                    ? e.getDepositedWeight()
+                    : BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
+            e.setEarningAmount(weight.multiply(newRate).setScale(2, RoundingMode.HALF_UP));
+            earningRepository.save(e);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("workerId", workerId);
+        result.put("shapeRates", latestShapeRates);
+        result.put("recalculatedUnpaidCount", unpaid.size());
+        return result;
+    }
+
+    private BigDecimal resolveShapeRateOnly(String shape, List<WorkerShapeRate> shapeRates) {
+        String cleanShape = str(shape).trim();
+        if (!cleanShape.isEmpty() && shapeRates != null) {
+            for (WorkerShapeRate sr : shapeRates) {
+                if (cleanShape.equalsIgnoreCase(str(sr.getShape()).trim())
+                        && sr.getRatePerCarat() != null
+                        && sr.getRatePerCarat().compareTo(BigDecimal.ZERO) > 0) {
+                    return sr.getRatePerCarat().setScale(2, RoundingMode.HALF_UP);
+                }
+            }
+            // Prefix fallback for minor trailing-letter typos (e.g. "Emeral" -> "Emerald")
+            if (cleanShape.length() >= 4) {
+                String lower = cleanShape.toLowerCase(Locale.ROOT);
+                for (WorkerShapeRate sr : shapeRates) {
+                    String cfg = str(sr.getShape()).trim().toLowerCase(Locale.ROOT);
+                    if (!cfg.isEmpty()
+                            && (cfg.startsWith(lower) || lower.startsWith(cfg))
+                            && sr.getRatePerCarat() != null
+                            && sr.getRatePerCarat().compareTo(BigDecimal.ZERO) > 0) {
+                        return sr.getRatePerCarat().setScale(2, RoundingMode.HALF_UP);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private BigDecimal resolveRateForDiamond(Worker worker, String shape, List<WorkerShapeRate> shapeRates) {
+        BigDecimal shapeMatched = resolveShapeRateOnly(shape, shapeRates);
+        if (shapeMatched != null) {
+            return shapeMatched;
+        }
+        return worker.getPaymentRate() != null
+                ? worker.getPaymentRate().setScale(2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal parseDecimal(Object val) {
+        if (val == null) return null;
+        String s = String.valueOf(val).trim();
+        if (s.isEmpty()) return null;
+        try {
+            return new BigDecimal(s);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private String str(Object obj) {
