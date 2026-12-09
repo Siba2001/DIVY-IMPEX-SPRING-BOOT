@@ -103,8 +103,10 @@ const DiamondList = () => {
 
   return (
     <PrivateLayout title="Master Diamond Inventory">
-      {/* Filters Toolbar */}
-      <div className="card card-custom p-3 p-md-4 mb-4 shadow-sm">
+      {/* Sticky Filter & Tabs Header */}
+      <div className="sticky-filter-bar">
+        {/* Filters Toolbar */}
+        <div className="card card-custom p-3 p-md-4 mb-3 shadow-sm">
         <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
           <div className="d-flex align-items-center flex-wrap gap-2">
             <h6 className="font-heading fw-bold text-navy mb-0 d-flex align-items-center" style={{ color: '#0A192F' }}>
@@ -242,13 +244,12 @@ const DiamondList = () => {
             </div>
           </div>
         </div>
-      </div>
+        </div>
 
-      {/* Master Inventory Table */}
-      <div className="card card-custom p-3 p-sm-4 shadow-sm">
-        {/* Two Section Tabs Header */}
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3 pb-3 border-bottom">
-          <div className="d-flex align-items-center flex-wrap gap-2">
+        {/* Section Tabs Header */}
+        <div className="card card-custom p-3 shadow-sm">
+          <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+            <div className="d-flex align-items-center flex-wrap gap-2">
             <button
               type="button"
               className={`btn rounded-pill px-3.5 py-2 font-heading fw-bold d-inline-flex align-items-center transition-all ${
@@ -343,16 +344,21 @@ const DiamondList = () => {
             </button>
           </div>
 
-          <button
-            className="btn btn-navy-gold rounded-pill px-3 py-1.5 font-heading text-nowrap d-inline-flex align-items-center self-start"
-            style={{ fontSize: '0.8rem', gap: '6px' }}
-            onClick={() => navigate('/diamond-receiving')}
-            title="Receive New Diamonds"
-          >
-            <Plus size={14} strokeWidth={2.5} style={{ color: '#D4AF37' }} />
-            <span>Receive New Diamonds</span>
-          </button>
+            <button
+              className="btn btn-navy-gold rounded-pill px-3 py-1.5 font-heading text-nowrap d-inline-flex align-items-center self-start"
+              style={{ fontSize: '0.8rem', gap: '6px' }}
+              onClick={() => navigate('/diamond-receiving')}
+              title="Receive New Diamonds"
+            >
+              <Plus size={14} strokeWidth={2.5} style={{ color: '#D4AF37' }} />
+              <span>Receive New Diamonds</span>
+            </button>
+          </div>
         </div>
+      </div>
+
+      {/* Master Inventory Table */}
+      <div className="card card-custom p-3 p-sm-4 shadow-sm">
 
         <div className="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3">
           <div>
