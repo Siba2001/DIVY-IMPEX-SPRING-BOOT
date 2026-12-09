@@ -42,6 +42,7 @@ const CompanyDetails = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDiamond, setSelectedDiamond] = useState(null);
   const [isTimelineOpen, setIsTimelineOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('summary'); // 'summary' | 'records'
 
   // Pagination for Individual Diamond Records
   const [currentPage, setCurrentPage] = useState(1);
@@ -428,12 +429,70 @@ const CompanyDetails = () => {
         )}
       </div>
 
+      {/* Section Switcher Tabs */}
+      <div className="card card-custom p-2.5 p-sm-3 mb-3 shadow-sm">
+        <div className="d-flex flex-wrap align-items-center gap-2">
+          <button
+            type="button"
+            className={`btn rounded-pill px-3.5 py-2 font-heading fw-bold d-inline-flex align-items-center transition-all ${
+              activeSection === 'summary'
+                ? 'btn-navy text-white shadow-sm'
+                : 'btn-outline-secondary border text-secondary bg-white'
+            }`}
+            style={{
+              backgroundColor: activeSection === 'summary' ? '#0A192F' : '#FFFFFF',
+              borderColor: activeSection === 'summary' ? '#0A192F' : '#E2E8F0',
+              fontSize: '0.85rem'
+            }}
+            onClick={() => setActiveSection('summary')}
+          >
+            <Calendar size={15} className={`me-2 ${activeSection === 'summary' ? 'text-warning' : 'text-muted'}`} />
+            <span>Date-Wise Batch Production Summary</span>
+            <span
+              className={`badge rounded-pill ms-2 font-mono ${
+                activeSection === 'summary' ? 'bg-warning text-dark' : 'bg-light text-secondary border'
+              }`}
+              style={{ fontSize: '0.75rem', fontWeight: 700 }}
+            >
+              {dateWiseSummary.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`btn rounded-pill px-3.5 py-2 font-heading fw-bold d-inline-flex align-items-center transition-all ${
+              activeSection === 'records'
+                ? 'btn-navy text-white shadow-sm'
+                : 'btn-outline-secondary border text-secondary bg-white'
+            }`}
+            style={{
+              backgroundColor: activeSection === 'records' ? '#0A192F' : '#FFFFFF',
+              borderColor: activeSection === 'records' ? '#0A192F' : '#E2E8F0',
+              fontSize: '0.85rem'
+            }}
+            onClick={() => setActiveSection('records')}
+          >
+            <Gem size={15} className={`me-2 ${activeSection === 'records' ? 'text-warning' : 'text-muted'}`} />
+            <span>Individual Diamond Records</span>
+            <span
+              className={`badge rounded-pill ms-2 font-mono ${
+                activeSection === 'records' ? 'bg-warning text-dark' : 'bg-light text-secondary border'
+              }`}
+              style={{ fontSize: '0.75rem', fontWeight: 700 }}
+            >
+              {companyDiamonds.length}
+            </span>
+          </button>
+        </div>
+      </div>
+
       {/* Date-Wise Summary Table */}
+      {activeSection === 'summary' && (
       <div className="card card-custom p-3 p-md-4 mb-4 shadow-sm">
         <h6 className="font-heading fw-bold text-navy mb-3 d-flex align-items-center" style={{ color: '#0A192F' }}>
           <Calendar size={18} className="me-2 text-warning" /> Date-Wise Batch Production Summary
         </h6>
-        <div className="table-responsive">
+        <div className="table-responsive sticky-table-container">
           <table className="table table-custom table-sticky-first text-center align-middle mb-0">
             <thead>
               <tr>
@@ -472,8 +531,10 @@ const CompanyDetails = () => {
           </table>
         </div>
       </div>
+      )}
 
       {/* Individual Diamond Records Table */}
+      {activeSection === 'records' && (
       <div className="card card-custom p-3 p-md-4 shadow-sm">
         <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
           <div className="d-flex align-items-center gap-2">
@@ -486,7 +547,7 @@ const CompanyDetails = () => {
           </div>
         </div>
 
-        <div className="table-responsive">
+        <div className="table-responsive sticky-table-container">
           <table className="table table-custom table-sticky-first table-hover align-middle mb-0">
             <thead>
               <tr>
@@ -667,6 +728,7 @@ const CompanyDetails = () => {
           </div>
         )}
       </div>
+      )}
 
       {/* Diamond History Timeline Modal */}
       <DiamondTimelineModal
