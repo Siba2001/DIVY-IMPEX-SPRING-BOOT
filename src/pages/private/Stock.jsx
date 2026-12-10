@@ -204,7 +204,7 @@ const Stock = () => {
           )}
         </div>
 
-        <div className="table-responsive">
+        <div className="table-responsive sticky-table-container">
           <table className="table table-custom table-hover align-middle">
             <thead>
               <tr>

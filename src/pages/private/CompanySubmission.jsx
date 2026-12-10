@@ -624,7 +624,7 @@ const CompanySubmission = () => {
           </div>
 
           {/* Diamonds Table */}
-          <div className="table-responsive rounded border mb-3">
+          <div className="table-responsive sticky-table-container rounded border mb-3">
             <table className="table table-custom table-hover align-middle mb-0">
               <thead>
                 <tr>
