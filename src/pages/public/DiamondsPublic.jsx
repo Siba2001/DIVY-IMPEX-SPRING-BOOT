@@ -1,16 +1,35 @@
-import React from 'react';
+import React, { useState } from 'react';
 import PublicLayout from '../../layouts/PublicLayout';
 import { Sparkles } from 'lucide-react';
 
 const DiamondsPublic = () => {
+  const [selectedCategory, setSelectedCategory] = useState('all');
+
   const cuts = [
-    { title: 'Round Brilliant Cut', desc: '57-58 precise facets engineered for maximum light return and fire.', img: 'https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=600&q=80', carat: '1.20 - 3.50 ct', clarity: 'VVS1 - IF' },
-    { title: 'Emerald Cut', desc: 'Step-cut rectangular elegance showcasing high clarity and clean geometric lines.', img: 'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=600&q=80', carat: '1.50 - 5.00 ct', clarity: 'VVS2 - VVS1' },
-    { title: 'Princess Cut', desc: 'Pyramidal square cut delivering intense sparkle and sharp modern corners.', img: 'https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?auto=format&fit=crop&w=600&q=80', carat: '0.90 - 4.20 ct', clarity: 'VS1 - VVS1' },
-    { title: 'Cushion Cut', desc: 'Soft pillow rounded corners with deep pavilions for romantic brilliance.', img: 'https://images.unsplash.com/photo-1573408301185-9146fe634ad0?auto=format&fit=crop&w=600&q=80', carat: '1.00 - 4.50 ct', clarity: 'VS2 - VVS1' },
-    { title: 'Oval Cut', desc: 'Elongated silhouette that maximizes carat weight appearance.', img: 'https://images.unsplash.com/photo-1600003014755-ba31aa59c4b6?auto=format&fit=crop&w=600&q=80', carat: '1.10 - 3.80 ct', clarity: 'VVS1 - IF' },
-    { title: 'Pear & Marquise Cut', desc: 'Teardrop fancy cut polished with precise symmetry.', img: 'https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=600&q=80', carat: '0.80 - 3.20 ct', clarity: 'VS1 - VVS2' },
+    { title: 'Radiant', category: 'step', desc: 'Trimmed-corner rectangular or square brilliant cut engineered for intense fire and crisp symmetry.', img: '/images/shapes/radiant.jpg', carat: '1.00 - 5.00 ct', clarity: 'VVS2 - IF' },
+    { title: 'Emerald', category: 'step', desc: 'Step-cut rectangular elegance showcasing high clarity, broad hall-of-mirrors facets, and clean geometric lines.', img: '/images/shapes/emerald.jpg', carat: '1.50 - 5.00 ct', clarity: 'VVS2 - VVS1' },
+    { title: 'Long Radiant', category: 'step', desc: 'Elongated radiant silhouette with crushed-ice brilliance and maximized finger coverage.', img: '/images/shapes/long-radiant.jpg', carat: '1.20 - 4.80 ct', clarity: 'VS1 - VVS1' },
+    { title: 'Hexagon', category: 'geometric', desc: 'Six-sided geometric fancy cut polished with balanced star facets and bold modern symmetry.', img: '/images/shapes/hexagon.jpg', carat: '0.80 - 3.50 ct', clarity: 'VS1 - VVS1' },
+    { title: 'Lozenges', category: 'geometric', desc: 'Four-sided kite-like diamond geometry featuring sharp pointed tips and crisp internal light return.', img: '/images/shapes/lozenges.jpg', carat: '0.70 - 3.00 ct', clarity: 'VS1 - VVS2' },
+    { title: 'Trapez', category: 'geometric', desc: 'Precision-angled trapezoid step cut ideal for architectural solitaires and matched side-stone pairs.', img: '/images/shapes/trapez.jpg', carat: '0.50 - 2.80 ct', clarity: 'VVS2 - VVS1' },
+    { title: 'Cadillac', category: 'geometric', desc: 'Shield-inspired fancy step cut with beveled shoulders and striking Art-Deco facet architecture.', img: '/images/shapes/cadillac.jpg', carat: '0.80 - 3.20 ct', clarity: 'VS1 - VVS1' },
+    { title: 'Half-Moon', category: 'geometric', desc: 'Curved semi-circular brilliant cut crafted for seamless side-stone pairing and luminous brilliance.', img: '/images/shapes/half-moon.jpg', carat: '0.50 - 2.50 ct', clarity: 'VS1 - VVS1' },
+    { title: 'Princess', category: 'step', desc: 'Pyramidal square brilliant cut delivering razor-sharp corners and maximum edge-to-edge sparkle.', img: '/images/shapes/princess.jpg', carat: '0.90 - 4.20 ct', clarity: 'VS1 - VVS1' },
+    { title: 'Pear', category: 'brilliant', desc: 'Classic teardrop silhouette combining round brilliance with an elegant tapered point.', img: '/images/shapes/pear.jpg', carat: '0.80 - 4.00 ct', clarity: 'VS1 - VVS1' },
+    { title: 'Marquise', category: 'brilliant', desc: 'Elongated boat-shaped brilliant cut with pointed ends that accentuate carat presence.', img: '/images/shapes/marquise.jpg', carat: '0.80 - 3.50 ct', clarity: 'VS1 - VVS2' },
+    { title: 'Oval', category: 'brilliant', desc: 'Smooth elliptical brilliant silhouette engineered for balanced proportions and minimal bow-tie.', img: '/images/shapes/oval.jpg', carat: '1.10 - 4.50 ct', clarity: 'VVS1 - IF' },
   ];
+
+  const categories = [
+    { id: 'all', label: `All Shapes (${cuts.length})` },
+    { id: 'step', label: 'Step & Square Cuts' },
+    { id: 'brilliant', label: 'Fancy Elongated' },
+    { id: 'geometric', label: 'Geometric & Side Cuts' }
+  ];
+
+  const visibleCuts = selectedCategory === 'all'
+    ? cuts
+    : cuts.filter((c) => c.category === selectedCategory);
 
   return (
     <PublicLayout>
@@ -26,15 +45,41 @@ const DiamondsPublic = () => {
 
       <section className="py-5 bg-light">
         <div className="container py-4">
+          {/* Category Filter Pills */}
+          <div className="d-flex flex-wrap justify-content-center gap-2 mb-4 pb-2">
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`btn rounded-pill px-4 py-2 font-heading fw-bold ${
+                  selectedCategory === cat.id
+                    ? 'btn-navy text-white shadow-sm'
+                    : 'btn-outline-secondary bg-white text-secondary'
+                }`}
+                style={{
+                  backgroundColor: selectedCategory === cat.id ? '#0A192F' : '#FFFFFF',
+                  borderColor: selectedCategory === cat.id ? '#0A192F' : '#CBD5E1',
+                  fontSize: '0.85rem'
+                }}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+
           <div className="row g-4">
-            {cuts.map((cut, idx) => (
-              <div key={idx} className="col-lg-4 col-md-6">
+            {visibleCuts.map((cut) => (
+              <div key={cut.title} className="col-lg-4 col-md-6">
                 <div className="diamond-showcase-card h-100 card-hover-box">
                   {/* Image area with shimmer light sweep and zoom */}
-                  <div className="position-relative shimmer-glow-wrap" style={{ height: '230px' }}>
-                    <img src={cut.img} alt={cut.title} className="w-100 h-100 object-fit-cover zoom-img" />
+                  <div
+                    className="position-relative shimmer-glow-wrap d-flex align-items-center justify-content-center p-2"
+                    style={{ height: '260px', background: 'radial-gradient(circle at center, #081A42 0%, #020919 100%)' }}
+                  >
+                    <img src={cut.img} alt={cut.title} className="w-100 h-100 object-fit-contain zoom-img" />
                     <span className="badge premium-cut-badge position-absolute top-0 end-0 m-3 px-3 py-2 rounded-pill font-heading">
-                      <Sparkles size={12} className="me-1 text-warning d-inline-block" /> Premium Cut
+                      <Sparkles size={12} className="me-1 text-warning d-inline-block" /> {cut.title}
                     </span>
                   </div>
                   <div className="p-4">

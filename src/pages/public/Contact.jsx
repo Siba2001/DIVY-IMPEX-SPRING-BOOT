@@ -1,6 +1,7 @@
 import React from 'react';
 import PublicLayout from '../../layouts/PublicLayout';
-import { MapPin, Phone, Mail, Clock } from 'lucide-react';
+import FaqSection, { CONTACT_FAQS } from '../../components/public/FaqSection';
+import { MapPin, Phone, Mail, Clock, MessageCircle } from 'lucide-react';
 
 const Contact = () => {
   return (
@@ -131,12 +132,61 @@ const Contact = () => {
                   <a href="tel:+919879452045" className="btn btn-gold btn-lg rounded-pill px-4 py-2.5 font-heading fw-bold shadow-sm">
                     Call +91 98794 52045
                   </a>
+                  <a
+                    href="https://wa.me/919879452045?text=Hello%20DIVY%20IMPEX%2C%20I%20would%20like%20to%20inquire%20about%20B2B%20diamond%20manufacturing."
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-lg rounded-pill px-4 py-2.5 font-heading fw-bold d-inline-flex align-items-center gap-2 text-white shadow-sm"
+                    style={{ backgroundColor: '#16A34A', borderColor: '#16A34A' }}
+                  >
+                    <MessageCircle size={18} /> WhatsApp Inquiry
+                  </a>
                 </div>
               </div>
             </div>
           </div>
+
+          {/* Embedded Surat Workshop Location Map */}
+          <div className="mt-5">
+            <div className="card border rounded-4 overflow-hidden shadow-sm">
+              <div className="p-3 px-4 bg-light border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div className="d-flex align-items-center gap-2">
+                  <MapPin size={18} className="text-warning" />
+                  <span className="font-heading fw-bold text-navy" style={{ color: '#0A192F' }}>
+                    Surat Manufacturing Unit — Varachha Road
+                  </span>
+                </div>
+                <a
+                  href="https://www.google.com/maps/place/21%C2%B012'39.5%22N+72%C2%B050'53.6%22E/@21.2109787,72.845642,17z/data=!3m1!4b1!4m4!3m3!8m2!3d21.2109787!4d72.8482169?hl=en&entry=ttu"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-sm btn-outline-navy rounded-pill px-3 fw-semibold"
+                >
+                  Open in Google Maps
+                </a>
+              </div>
+              <iframe
+                title="DIVY IMPEX Surat Location"
+                src="https://maps.google.com/maps?q=21.2109787,72.8482169&t=&z=17&ie=UTF8&iwloc=&output=embed"
+                width="100%"
+                height="280"
+                style={{ border: 0, display: 'block' }}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+            </div>
+          </div>
         </div>
       </section>
+
+      <FaqSection
+        bgClass="bg-light"
+        badgeText="Client Onboarding & Support"
+        title="Partnership & Inquiry FAQs"
+        subtitle="Everything you need to know about parcel handover, turnaround schedules, and starting B2B manufacturing with DIVY IMPEX."
+        items={CONTACT_FAQS}
+        iconType="arrow"
+      />
     </PublicLayout>
   );
 };

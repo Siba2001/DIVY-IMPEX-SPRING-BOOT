@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import PublicLayout from '../../layouts/PublicLayout';
 import Diamond360Viewer from '../../components/common/Diamond360Viewer';
+import FaqSection from '../../components/public/FaqSection';
 import {
   Gem,
   CheckCircle,
@@ -14,7 +15,9 @@ import {
   Sparkles,
   Zap,
   Activity,
-  UserCheck
+  UserCheck,
+  Crosshair,
+  Disc
 } from 'lucide-react';
 
 const Home = () => {
@@ -46,17 +49,43 @@ const Home = () => {
   }, []);
 
   const processSteps = [
-    { num: '01', title: 'Diamond Received', desc: 'Rough diamonds received securely from client diamond companies with parcel verification.', icon: PackageIcon },
-    { num: '02', title: 'Inspection & Planning', desc: '3D Laser scanning and tension mapping to determine optimal cut yield and clarity.', icon: Shield },
-    { num: '03', title: 'Worker Assignment', desc: 'Assigned to specialized Indian master artisans based on diamond cut geometry.', icon: UserCheck },
-    { num: '04', title: 'Manufacturing', desc: 'Laser sawing, blocking, girdling, and high-precision table/brilliant facet polishing.', icon: Activity },
-    { num: '05', title: 'Quality Verification', desc: 'Strict barcode scanning and dual digital carat weight verification against initial specs.', icon: CheckCircle },
-    { num: '06', title: 'Completed Batch', desc: 'Final certified diamond batch packaged for offline dispatch return to client.', icon: Award }
+    {
+      num: '01',
+      title: 'Rough Diamond Selection',
+      desc: 'Careful inspection and grading of natural rough diamond crystals for clarity, color potential, and structural integrity.',
+      icon: Gem
+    },
+    {
+      num: '02',
+      title: 'Marking & Planning',
+      desc: 'High-precision 3D laser mapping and alignment to plan optimal cut geometry, inclusion avoidance, and maximum carat yield.',
+      icon: Crosshair
+    },
+    {
+      num: '03',
+      title: 'Laser Cutting',
+      desc: 'Computer-guided laser sawing cleanly parts the rough crystal along planned planes with micron-level accuracy.',
+      icon: Zap
+    },
+    {
+      num: '04',
+      title: 'Shaping (Bruting)',
+      desc: 'Precision bruting shapes the diamond girdle and establishes exact outer proportions for round and fancy cut silhouettes.',
+      icon: Disc
+    },
+    {
+      num: '05',
+      title: 'Faceting',
+      desc: 'Master artisans polish crown, pavilion, and table facets under magnification to unlock maximum fire and light return.',
+      icon: Sparkles
+    },
+    {
+      num: '06',
+      title: 'From Rough to Brilliance',
+      desc: 'Final dual-scale weight verification and quality inspection across all 12 signature shapes before batch delivery.',
+      icon: Award
+    }
   ];
-
-  function PackageIcon(props) {
-    return <Layers {...props} />;
-  }
 
   const sampleDiamonds = [
     { title: 'Round Brilliant Ideal Cut', carat: '1.20 - 3.50 ct', clarity: 'VVS1 - IF', color: 'D - F', img: 'https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=600&q=80' },
@@ -408,6 +437,47 @@ const Home = () => {
         </div>
       </section>
 
+      {/* Trusted Diamond Partners Strip */}
+      <section className="py-4 py-md-5 bg-light border-top">
+        <div className="container py-2">
+          <div className="text-center mb-4">
+            <span className="text-uppercase tracking-wider font-heading fw-bold text-warning small d-block mb-1">
+              Trusted B2B Network
+            </span>
+            <h3 className="font-heading fw-bold text-navy mb-1" style={{ color: '#0A192F' }}>
+              Trusted by Leading Diamond Houses
+            </h3>
+            <p className="text-secondary small mb-0">
+              Delivering precision fancy-cut polishing and digital carat transparency for India&apos;s premier diamond companies.
+            </p>
+          </div>
+          <div className="row g-3 justify-content-center">
+            {[
+              { name: 'KGK Diamond', tag: 'Global House' },
+              { name: "Jodhani Brother's", tag: 'Export & Mfg' },
+              { name: 'Shah Manufacturers', tag: 'Precision Cuts' },
+              { name: 'Ocean Diamonds', tag: 'Fancy Specialists' },
+              { name: 'Shivam Exports', tag: 'Export Quality' },
+              { name: 'M. Vinod', tag: 'Trading Partner' }
+            ].map((p) => (
+              <div key={p.name} className="col-6 col-md-4 col-lg-2">
+                <div className="p-3 rounded-4 bg-white border text-center h-100 shadow-xs d-flex flex-column justify-content-center">
+                  <div className="font-heading fw-bold text-navy small mb-1" style={{ color: '#0A192F' }}>
+                    {p.name}
+                  </div>
+                  <span
+                    className="badge rounded-pill mx-auto"
+                    style={{ backgroundColor: '#FEF9C3', color: '#854D0E', border: '1px solid #FDE047', fontSize: '0.68rem' }}
+                  >
+                    {p.tag}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Contact Preview Section */}
       <section className="py-4 py-md-5 bg-white border-top">
         <div className="container py-2 py-md-4">
@@ -467,6 +537,8 @@ const Home = () => {
           </div>
         </div>
       </section>
+
+      <FaqSection bgClass="bg-light" />
     </PublicLayout>
   );
 };

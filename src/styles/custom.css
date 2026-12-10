@@ -552,6 +552,194 @@ h6,
   box-shadow: inset 0 -2px 0 #E2E8F0;
 }
 
+/* ========================================================================= */
+/* PUBLIC MANUFACTURING - PROCESS WALKTHROUGH SECTION                        */
+/* ========================================================================= */
+.walkthrough-shell {
+  border-radius: 20px;
+  background: linear-gradient(135deg, #071329 0%, #0C1E3C 55%, #11284E 100%);
+  box-shadow: 0 22px 52px rgba(7, 19, 41, 0.28);
+  overflow: hidden;
+  border: 1px solid rgba(212, 175, 55, 0.22);
+}
+
+.walkthrough-left {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(145deg, #071329 0%, #0D2040 100%);
+}
+
+@media (min-width: 992px) {
+  .walkthrough-left {
+    width: 46%;
+    flex: 0 0 46%;
+  }
+  .walkthrough-right {
+    width: 54%;
+    flex: 0 0 54%;
+  }
+}
+
+.walkthrough-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.38rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  background: rgba(212, 175, 55, 0.08);
+  color: #FDE047;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.walkthrough-steps-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+}
+
+.walkthrough-step-box {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.65rem 0.35rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  text-align: center;
+  color: #E2E8F0;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.walkthrough-step-box:hover {
+  transform: scale(1.04);
+  border-color: rgba(250, 204, 21, 0.7);
+  background: rgba(212, 175, 55, 0.12);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+.walkthrough-step-arrow {
+  color: rgba(250, 204, 21, 0.7);
+  flex-shrink: 0;
+}
+
+.walkthrough-video-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  background-color: #050D1E;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.walkthrough-video-el {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.walkthrough-play-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 13, 30, 0.22);
+  border: 0;
+  cursor: pointer;
+  z-index: 4;
+  transition: background-color 0.2s ease;
+}
+
+.walkthrough-play-overlay:hover {
+  background: rgba(5, 13, 30, 0.35);
+}
+
+.walkthrough-play-circle {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  color: #FFFFFF;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.walkthrough-play-overlay:hover .walkthrough-play-circle {
+  transform: scale(1.08);
+  border-color: #FDE047;
+}
+
+/* Hover-to-play video animation for Manufacturing step cards */
+.mfg-card-media {
+  position: relative;
+  height: 195px;
+  background-color: #050D1E;
+  overflow: hidden;
+}
+
+.mfg-card-img,
+.mfg-card-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mfg-card-video {
+  opacity: 0;
+  z-index: 2;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.mfg-card-video.is-visible {
+  opacity: 1;
+}
+
+.process-step-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.mfg-card-slot:hover .process-step-card {
+  transform: translateY(-5px);
+  box-shadow: 0 18px 36px rgba(10, 25, 47, 0.14);
+  border-color: rgba(212, 175, 55, 0.55) !important;
+}
+
+@media (max-width: 575.98px) {
+  .walkthrough-steps-row {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.45rem;
+  }
+  .walkthrough-step-box {
+    flex: 0 0 calc(33.333% - 0.6rem);
+    min-width: 78px;
+  }
+  .walkthrough-step-arrow {
+    display: none;
+  }
+  .walkthrough-video-wrap {
+    min-height: 240px;
+  }
+}
+
 /* Custom Cards Baseline */
 .card-custom,
 .card {
@@ -1677,7 +1865,7 @@ textarea:-ms-input-placeholder,
 }
 
 .process-step-card:hover {
-  transform: translateY(-8px) scale(1.01);
+  transform: scale(1.015);
   border-color: rgba(212, 175, 55, 0.45);
   box-shadow: 0 20px 35px -8px rgba(10, 25, 47, 0.12), 0 0 25px rgba(212, 175, 55, 0.15);
 }
@@ -1762,7 +1950,7 @@ textarea:-ms-input-placeholder,
 }
 
 .craft-card-box:hover {
-  transform: translateY(-7px);
+  transform: scale(1.015);
   box-shadow: 0 22px 38px -10px rgba(10, 25, 47, 0.18), 0 0 20px rgba(212, 175, 55, 0.15);
 }
 
@@ -1784,7 +1972,7 @@ textarea:-ms-input-placeholder,
 }
 
 .craft-feature-card:hover {
-  transform: translateY(-5px);
+  transform: scale(1.015);
   border-color: rgba(212, 175, 55, 0.45) !important;
   background-color: #FFFFFF !important;
   box-shadow: 0 12px 24px -6px rgba(10, 25, 47, 0.08), 0 0 15px rgba(212, 175, 55, 0.15);
@@ -1810,7 +1998,7 @@ textarea:-ms-input-placeholder,
 }
 
 .diamond-showcase-card:hover {
-  transform: translateY(-10px);
+  transform: scale(1.015);
   border-color: rgba(212, 175, 55, 0.5);
   box-shadow: 0 25px 45px -10px rgba(10, 25, 47, 0.16), 0 0 30px rgba(212, 175, 55, 0.22);
 }
@@ -1859,7 +2047,7 @@ textarea:-ms-input-placeholder,
 }
 
 .contact-info-card:hover {
-  transform: translateY(-5px);
+  transform: scale(1.015);
   border-color: rgba(212, 175, 55, 0.45) !important;
   background-color: #FFFFFF !important;
   box-shadow: 0 14px 26px -6px rgba(10, 25, 47, 0.08), 0 0 18px rgba(212, 175, 55, 0.15);
@@ -1896,7 +2084,7 @@ textarea:-ms-input-placeholder,
 }
 
 .stat-card-box:hover {
-  transform: translateY(-7px) scale(1.02);
+  transform: scale(1.02);
   border-color: rgba(212, 175, 55, 0.45);
   background-color: #FFFFFF;
   box-shadow: 0 18px 32px -8px rgba(10, 25, 47, 0.12), 0 0 20px rgba(212, 175, 55, 0.16);
