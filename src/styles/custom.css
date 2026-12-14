@@ -539,17 +539,27 @@ h6,
   }
 }
 
-.sticky-table-container {
-  max-height: 70vh;
-  overflow: auto;
-}
+@media screen {
+  .table-responsive:not(.nested-table-responsive),
+  .sticky-table-container {
+    max-height: 70vh;
+    overflow: auto;
+  }
 
-.sticky-table-container > table > thead th {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  background-color: #F8FAFC;
-  box-shadow: inset 0 -2px 0 #E2E8F0;
+  .table-responsive:not(.nested-table-responsive) > table > thead th,
+  .sticky-table-container > table > thead th {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background-color: #F8FAFC;
+    box-shadow: inset 0 -2px 0 #E2E8F0;
+  }
+
+  .table-responsive:not(.nested-table-responsive) > table.table-sticky-first > thead th:first-child,
+  .sticky-table-container > table.table-sticky-first > thead th:first-child {
+    z-index: 12 !important;
+    background-color: #F8FAFC;
+  }
 }
 
 /* ========================================================================= */
@@ -1050,7 +1060,7 @@ h6,
 
   .table-sticky-first thead th:first-child {
     background-color: #F8FAFC;
-    z-index: 6;
+    z-index: 12 !important;
   }
 
   .table-sticky-first tbody tr:hover td:first-child {
@@ -1177,11 +1187,15 @@ body {
     font-size: 0.82rem;
   }
 
-  /* Unpin sticky first column on desktop so table uses natural auto-layout */
-  .table-sticky-first th:first-child,
-  .table-sticky-first td:first-child {
+  /* Unpin horizontal sticky first column on desktop for body cells while keeping header row sticky */
+  .table-sticky-first tbody td:first-child {
     position: static !important;
     box-shadow: none !important;
+  }
+
+  .table-sticky-first thead th:first-child {
+    left: auto !important;
+    box-shadow: inset 0 -2px 0 #E2E8F0 !important;
   }
 }
 
@@ -1571,7 +1585,6 @@ body {
   body {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
-    color-adjust: exact !important;
   }
 
   .sidebar,

@@ -19,7 +19,11 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
-  ChevronsRight
+  ChevronsRight,
+  Calendar,
+  Building2,
+  Scale,
+  ArrowRight
 } from 'lucide-react';
 
 const WorkerDetails = () => {
@@ -32,6 +36,14 @@ const WorkerDetails = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Tabs & Date-Wise / Company-Wise Filtering state
+  const [activeSection, setActiveSection] = useState('summary'); // 'summary' | 'history'
+  const [selectedSummaryDate, setSelectedSummaryDate] = useState('');
+  const [summaryFromDate, setSummaryFromDate] = useState('');
+  const [summaryToDate, setSummaryToDate] = useState('');
+  const [historyDateFilter, setHistoryDateFilter] = useState('');
+  const [companyFilter, setCompanyFilter] = useState('');
 
   // Pagination & Filtering state
   const [currentPage, setCurrentPage] = useState(1);
@@ -60,12 +72,95 @@ const WorkerDetails = () => {
 
   const totalAssigned = workerDiamonds.filter((d) => d.status !== 'WORKER RETURN').length;
   const inProgress = workerDiamonds.filter((d) => ['IN PROGRESS', 'WORK COMPLETED'].includes(d.status)).length;
-  const completed = workerDiamonds.filter((d) => ['COMPLETED', 'VERIFIED', 'DEPOSITED'].includes(d.status)).length;
+  const completed = workerDiamonds.filter((d) => ['COMPLETED', 'VERIFIED', 'DEPOSITED', 'RETURNED'].includes(d.status)).length;
   const pending = workerDiamonds.filter((d) => ['ASSIGNED', 'REWORK'].includes(d.status)).length;
 
-  // Filter diamonds based on search and status
+  // Company-wise breakdown for clickable pills & dropdown
+  const companyBreakdown = useMemo(() => {
+    const map = {};
+    workerDiamonds.forEach((d) => {
+      const cId = d.companyId || d.companyCode || d.companyName || 'unknown';
+      if (!map[cId]) {
+        map[cId] = {
+          id: cId,
+          name: d.companyName || 'Unknown Company',
+          code: d.companyCode || '',
+          count: 0,
+          weight: 0
+        };
+      }
+      map[cId].count += 1;
+      if (d.status !== 'WORKER RETURN') {
+        map[cId].weight += parseFloat(d.weight) || 0;
+      }
+    });
+    return Object.values(map).sort((a, b) => b.count - a.count);
+  }, [workerDiamonds]);
+
+  // Date-wise production & weight summary
+  const dateWiseSummary = useMemo(() => {
+    const map = {};
+    workerDiamonds.forEach((d) => {
+      const dateKey = d.assignedDate || d.receivedDate || 'Unknown';
+      if (summaryFromDate && dateKey !== 'Unknown' && dateKey < summaryFromDate) return;
+      if (summaryToDate && dateKey !== 'Unknown' && dateKey > summaryToDate) return;
+
+      if (!map[dateKey]) {
+        map[dateKey] = {
+          date: dateKey,
+          total: 0,
+          roughWeight: 0,
+          inProgress: 0,
+          completed: 0,
+          completedWeight: 0,
+          pending: 0,
+          workerReturn: 0
+        };
+      }
+      const row = map[dateKey];
+      row.total += 1;
+      const wt = parseFloat(d.weight) || 0;
+      if (d.status === 'WORKER RETURN') {
+        row.workerReturn += 1;
+      } else {
+        row.roughWeight += wt;
+        if (['COMPLETED', 'VERIFIED', 'DEPOSITED', 'RETURNED'].includes(d.status)) {
+          row.completed += 1;
+          row.completedWeight += wt;
+        } else if (['IN PROGRESS', 'WORK COMPLETED'].includes(d.status)) {
+          row.inProgress += 1;
+        } else if (['ASSIGNED', 'REWORK'].includes(d.status)) {
+          row.pending += 1;
+        }
+      }
+    });
+    return Object.values(map).sort((a, b) => b.date.localeCompare(a.date));
+  }, [workerDiamonds, summaryFromDate, summaryToDate]);
+
+  const activeSnapshotDate = selectedSummaryDate || (dateWiseSummary[0]?.date && dateWiseSummary[0].date !== 'Unknown' ? dateWiseSummary[0].date : '');
+  const selectedDateSnapshot = useMemo(() => {
+    if (!activeSnapshotDate) return null;
+    const hit = dateWiseSummary.find((r) => r.date === activeSnapshotDate);
+    if (hit) return hit;
+    return {
+      date: activeSnapshotDate,
+      total: 0,
+      roughWeight: 0,
+      inProgress: 0,
+      completed: 0,
+      completedWeight: 0,
+      pending: 0,
+      workerReturn: 0
+    };
+  }, [activeSnapshotDate, dateWiseSummary]);
+
+  // Filter diamonds based on search, status, company, and date
   const filteredDiamonds = useMemo(() => {
     return workerDiamonds.filter((d) => {
+      const cKey = d.companyId || d.companyCode || d.companyName || 'unknown';
+      const dDate = d.assignedDate || d.receivedDate || '';
+      if (companyFilter && cKey !== companyFilter) return false;
+      if (historyDateFilter && dDate !== historyDateFilter) return false;
       if (statusFilter && d.status !== statusFilter) return false;
       if (searchTerm) {
         const q = searchTerm.toLowerCase().trim();
@@ -77,7 +172,38 @@ const WorkerDetails = () => {
       }
       return true;
     });
-  }, [workerDiamonds, searchTerm, statusFilter]);
+  }, [workerDiamonds, companyFilter, historyDateFilter, searchTerm, statusFilter]);
+
+  // Summary metrics for currently filtered assignment history
+  const historyFilterStats = useMemo(() => {
+    let totalWt = 0;
+    let completedCount = 0;
+    let completedWt = 0;
+    let pendingCount = 0;
+    let pendingWt = 0;
+
+    filteredDiamonds.forEach((d) => {
+      if (d.status === 'WORKER RETURN') return;
+      const wt = parseFloat(d.weight) || 0;
+      totalWt += wt;
+      if (['COMPLETED', 'VERIFIED', 'DEPOSITED', 'RETURNED'].includes(d.status)) {
+        completedCount += 1;
+        completedWt += wt;
+      } else {
+        pendingCount += 1;
+        pendingWt += wt;
+      }
+    });
+
+    return {
+      totalCount: filteredDiamonds.length,
+      totalWt,
+      completedCount,
+      completedWt,
+      pendingCount,
+      pendingWt
+    };
+  }, [filteredDiamonds]);
 
   // Calculate pagination boundaries
   const totalCount = filteredDiamonds.length;
@@ -170,19 +296,272 @@ const WorkerDetails = () => {
         </div>
       </div>
 
-      {/* Assigned Diamond History Table */}
+      {/* Section Switcher Tabs */}
+      <div className="card card-custom p-2.5 p-sm-3 mb-3 shadow-sm">
+        <div className="d-flex flex-wrap align-items-center gap-2">
+          <button
+            type="button"
+            className={`btn rounded-pill px-3.5 py-2 font-heading fw-bold d-inline-flex align-items-center transition-all ${
+              activeSection === 'summary'
+                ? 'btn-navy text-white shadow-sm'
+                : 'btn-outline-secondary border text-secondary bg-white'
+            }`}
+            style={{
+              backgroundColor: activeSection === 'summary' ? '#0A192F' : '#FFFFFF',
+              borderColor: activeSection === 'summary' ? '#0A192F' : '#E2E8F0',
+              fontSize: '0.85rem'
+            }}
+            onClick={() => setActiveSection('summary')}
+          >
+            <Calendar size={15} className={`me-2 ${activeSection === 'summary' ? 'text-warning' : 'text-muted'}`} />
+            <span>Date-Wise Worker Production &amp; Weight Summary</span>
+            <span
+              className={`badge rounded-pill ms-2 font-mono ${
+                activeSection === 'summary' ? 'bg-warning text-dark' : 'bg-light text-secondary border'
+              }`}
+              style={{ fontSize: '0.75rem', fontWeight: 700 }}
+            >
+              {dateWiseSummary.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`btn rounded-pill px-3.5 py-2 font-heading fw-bold d-inline-flex align-items-center transition-all ${
+              activeSection === 'history'
+                ? 'btn-navy text-white shadow-sm'
+                : 'btn-outline-secondary border text-secondary bg-white'
+            }`}
+            style={{
+              backgroundColor: activeSection === 'history' ? '#0A192F' : '#FFFFFF',
+              borderColor: activeSection === 'history' ? '#0A192F' : '#E2E8F0',
+              fontSize: '0.85rem'
+            }}
+            onClick={() => setActiveSection('history')}
+          >
+            <Gem size={15} className={`me-2 ${activeSection === 'history' ? 'text-warning' : 'text-muted'}`} />
+            <span>Diamond Work Assignment History</span>
+            <span
+              className={`badge rounded-pill ms-2 font-mono ${
+                activeSection === 'history' ? 'bg-warning text-dark' : 'bg-light text-secondary border'
+              }`}
+              style={{ fontSize: '0.75rem', fontWeight: 700 }}
+            >
+              {workerDiamonds.length}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Tab 1: Date-Wise Worker Production & Weight Summary */}
+      {activeSection === 'summary' && (
+        <div className="card card-custom p-3 p-md-4 mb-4 shadow-sm">
+          <div className="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3 pb-3 border-bottom">
+            <h6 className="font-heading fw-bold text-navy mb-0 d-flex align-items-center" style={{ color: '#0A192F' }}>
+              <Calendar size={18} className="me-2 text-warning" /> Date-Wise Worker Production &amp; Weight Summary
+            </h6>
+
+            {/* Date-Wise Filter */}
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <div className="d-flex align-items-center gap-1.5">
+                <label className="small text-muted fw-semibold mb-0">Inspect Date:</label>
+                <input
+                  type="date"
+                  className="form-control form-control-sm"
+                  style={{ width: 'auto', fontSize: '0.82rem' }}
+                  value={selectedSummaryDate}
+                  onChange={(e) => setSelectedSummaryDate(e.target.value)}
+                />
+              </div>
+              <div className="d-flex align-items-center gap-1.5">
+                <label className="small text-muted fw-semibold mb-0">From:</label>
+                <input
+                  type="date"
+                  className="form-control form-control-sm"
+                  style={{ width: 'auto', fontSize: '0.82rem' }}
+                  value={summaryFromDate}
+                  onChange={(e) => setSummaryFromDate(e.target.value)}
+                />
+              </div>
+              <div className="d-flex align-items-center gap-1.5">
+                <label className="small text-muted fw-semibold mb-0">To:</label>
+                <input
+                  type="date"
+                  className="form-control form-control-sm"
+                  style={{ width: 'auto', fontSize: '0.82rem' }}
+                  value={summaryToDate}
+                  onChange={(e) => setSummaryToDate(e.target.value)}
+                />
+              </div>
+              {(selectedSummaryDate || summaryFromDate || summaryToDate) && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1"
+                  style={{ fontSize: '0.78rem' }}
+                  onClick={() => {
+                    setSelectedSummaryDate('');
+                    setSummaryFromDate('');
+                    setSummaryToDate('');
+                  }}
+                >
+                  Reset Dates
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Selected Date Snapshot */}
+          {selectedDateSnapshot && (
+            <div className="p-3 rounded-3 border bg-light mb-3 d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+              <div>
+                <div className="d-flex align-items-center gap-2 mb-1">
+                  <span className="badge bg-navy text-warning font-mono" style={{ backgroundColor: '#0A192F' }}>
+                    Selected Date Snapshot
+                  </span>
+                  <strong className="font-mono text-navy">{selectedDateSnapshot.date}</strong>
+                </div>
+                <div className="d-flex flex-wrap gap-2 small">
+                  <span className="badge bg-white text-dark border font-mono">
+                    Total Stones: <strong>{selectedDateSnapshot.total}</strong>
+                  </span>
+                  <span className="badge bg-white text-primary border font-mono">
+                    Rough Wt: <strong>{selectedDateSnapshot.roughWeight.toFixed(3)} ct</strong>
+                  </span>
+                  <span className="badge bg-success-subtle text-success border border-success-subtle font-mono">
+                    Completed: <strong>{selectedDateSnapshot.completed}</strong> ({selectedDateSnapshot.completedWeight.toFixed(3)} ct)
+                  </span>
+                  <span className="badge bg-warning-subtle text-dark border border-warning-subtle font-mono">
+                    In Progress / Pending: <strong>{selectedDateSnapshot.inProgress + selectedDateSnapshot.pending}</strong>
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-navy text-white rounded-pill px-3 py-1.5 font-heading fw-semibold d-inline-flex align-items-center gap-1.5 flex-shrink-0"
+                style={{ backgroundColor: '#0A192F' }}
+                onClick={() => {
+                  setHistoryDateFilter(selectedDateSnapshot.date);
+                  setActiveSection('history');
+                  setCurrentPage(1);
+                }}
+              >
+                <span>View Stones in History</span>
+                <ArrowRight size={14} className="text-warning" />
+              </button>
+            </div>
+          )}
+
+          {/* Date-Wise Production Table */}
+          <div className="table-responsive">
+            <table className="table table-custom table-sticky-first table-hover text-center align-middle mb-0">
+              <thead>
+                <tr>
+                  <th className="text-start text-nowrap">DATE</th>
+                  <th className="text-nowrap text-center">TOTAL STONES</th>
+                  <th className="text-nowrap text-center">ROUGH WT (CT)</th>
+                  <th className="text-nowrap text-center">IN PROGRESS</th>
+                  <th className="text-nowrap text-center">COMPLETED</th>
+                  <th className="text-nowrap text-center">COMPLETED WT (CT)</th>
+                  <th className="text-nowrap text-center">PENDING / REWORK</th>
+                  <th className="text-nowrap text-center">WORKER RETURN</th>
+                  <th className="text-end text-nowrap">ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dateWiseSummary.length === 0 ? (
+                  <tr>
+                    <td colSpan="9" className="text-muted py-4">
+                      No date-wise production records found for the selected range.
+                    </td>
+                  </tr>
+                ) : (
+                  dateWiseSummary.map((row) => (
+                    <tr
+                      key={row.date}
+                      onClick={() => setSelectedSummaryDate(row.date)}
+                      style={{
+                        cursor: 'pointer',
+                        backgroundColor: activeSnapshotDate === row.date ? 'rgba(212, 175, 55, 0.08)' : undefined
+                      }}
+                    >
+                      <td className="text-start fw-bold text-navy font-mono text-nowrap" style={{ color: '#0A192F' }}>
+                        {row.date}
+                      </td>
+                      <td className="fw-semibold">{row.total}</td>
+                      <td className="font-mono fw-semibold text-primary">{row.roughWeight.toFixed(3)} ct</td>
+                      <td>
+                        <span className="badge px-2.5 py-1.5 fw-bold" style={{ backgroundColor: '#FEF3C7', color: '#B45309', border: '1px solid #FCD34D' }}>
+                          {row.inProgress}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="badge px-2.5 py-1.5 fw-bold" style={{ backgroundColor: '#DCFCE7', color: '#15803D', border: '1px solid #86EFAC' }}>
+                          {row.completed}
+                        </span>
+                      </td>
+                      <td className="font-mono fw-bold text-success">{row.completedWeight.toFixed(3)} ct</td>
+                      <td>
+                        <span className="badge px-2.5 py-1.5 fw-bold" style={{ backgroundColor: '#F1F5F9', color: '#475569', border: '1px solid #CBD5E1' }}>
+                          {row.pending}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="badge px-2.5 py-1.5 fw-bold" style={{ backgroundColor: '#FFF7ED', color: '#C2410C', border: '1px solid #FED7AA' }}>
+                          {row.workerReturn}
+                        </span>
+                      </td>
+                      <td className="text-end">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setHistoryDateFilter(row.date);
+                            setActiveSection('history');
+                            setCurrentPage(1);
+                          }}
+                        >
+                          View Stones
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 2: Assigned Diamond History Table */}
+      {activeSection === 'history' && (
       <div className="card card-custom p-4 shadow-sm">
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-          <div className="d-flex align-items-center gap-2">
+        <div className="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-3">
+          <div className="d-flex align-items-center flex-wrap gap-2">
             <h6 className="font-heading fw-bold text-navy mb-0 d-flex align-items-center" style={{ color: '#0A192F' }}>
               <Gem size={18} className="me-2 text-warning" /> Diamond Work Assignment History
             </h6>
             <span className="badge font-mono fw-bold px-2.5 py-1" style={{ backgroundColor: '#F1F5F9', color: '#0A192F', border: '1px solid #CBD5E1' }}>
               {workerDiamonds.length} Total
             </span>
+            {historyDateFilter && (
+              <span className="badge bg-warning-subtle text-dark border border-warning d-inline-flex align-items-center gap-1.5 px-2.5 py-1">
+                <span>Date: {historyDateFilter}</span>
+                <button
+                  type="button"
+                  className="btn-close"
+                  style={{ fontSize: '0.55rem' }}
+                  aria-label="Clear date filter"
+                  onClick={() => {
+                    setHistoryDateFilter('');
+                    setCurrentPage(1);
+                  }}
+                />
+              </span>
+            )}
           </div>
 
-          {/* Quick Search & Status Filter */}
+          {/* Search, Company & Status Filters */}
           <div className="d-flex flex-wrap align-items-center gap-2">
             <div className="position-relative" style={{ minWidth: '180px' }}>
               <Search size={14} className="position-absolute top-50 start-0 translate-middle-y ms-2.5 text-muted" />
@@ -197,6 +576,23 @@ const WorkerDetails = () => {
                 }}
               />
             </div>
+
+            <select
+              className="form-select form-select-sm fw-medium"
+              style={{ width: 'auto', minWidth: '150px', fontSize: '0.825rem' }}
+              value={companyFilter}
+              onChange={(e) => {
+                setCompanyFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
+              <option value="">All Companies</option>
+              {companyBreakdown.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} {c.code ? `(${c.code})` : ''}
+                </option>
+              ))}
+            </select>
 
             <select
               className="form-select form-select-sm fw-medium"
@@ -219,13 +615,15 @@ const WorkerDetails = () => {
               <option value="REWORK">REWORK</option>
             </select>
 
-            {(searchTerm || statusFilter) && (
+            {(searchTerm || statusFilter || companyFilter || historyDateFilter) && (
               <button
                 className="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1"
                 style={{ fontSize: '0.78rem' }}
                 onClick={() => {
                   setSearchTerm('');
                   setStatusFilter('');
+                  setCompanyFilter('');
+                  setHistoryDateFilter('');
                   setCurrentPage(1);
                 }}
               >
@@ -235,8 +633,76 @@ const WorkerDetails = () => {
           </div>
         </div>
 
+        {/* Company-Wise Filter Pills + Selected Filter Summary Badges */}
+        {companyBreakdown.length > 0 && (
+          <div className="p-3 rounded-3 bg-light border mb-3">
+            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+              <div className="d-flex align-items-center gap-1.5 small fw-bold text-navy">
+                <Building2 size={14} className="text-warning" />
+                <span>Company-Wise Filter</span>
+              </div>
+              <div className="d-flex flex-wrap align-items-center gap-2 small">
+                <span className="badge bg-white text-dark border font-mono">
+                  Total: {historyFilterStats.totalCount} ({historyFilterStats.totalWt.toFixed(3)} ct)
+                </span>
+                <span className="badge bg-success-subtle text-success border border-success-subtle font-mono">
+                  Completed: {historyFilterStats.completedCount} ({historyFilterStats.completedWt.toFixed(3)} ct)
+                </span>
+                <span className="badge bg-warning-subtle text-dark border border-warning-subtle font-mono">
+                  Pending/Active: {historyFilterStats.pendingCount} ({historyFilterStats.pendingWt.toFixed(3)} ct)
+                </span>
+              </div>
+            </div>
+            <div className="d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={`btn btn-sm rounded-pill px-3 py-1 fw-semibold ${
+                  !companyFilter ? 'btn-navy text-white' : 'btn-outline-secondary bg-white text-dark'
+                }`}
+                style={{
+                  backgroundColor: !companyFilter ? '#0A192F' : '#FFFFFF',
+                  borderColor: !companyFilter ? '#0A192F' : '#CBD5E1',
+                  fontSize: '0.78rem'
+                }}
+                onClick={() => {
+                  setCompanyFilter('');
+                  setCurrentPage(1);
+                }}
+              >
+                All ({workerDiamonds.length})
+              </button>
+              {companyBreakdown.map((c) => {
+                const isSelected = companyFilter === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`btn btn-sm rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1.5 ${
+                      isSelected ? 'btn-navy text-white' : 'btn-outline-secondary bg-white text-dark'
+                    }`}
+                    style={{
+                      backgroundColor: isSelected ? '#0A192F' : '#FFFFFF',
+                      borderColor: isSelected ? '#0A192F' : '#CBD5E1',
+                      fontSize: '0.78rem'
+                    }}
+                    onClick={() => {
+                      setCompanyFilter(isSelected ? '' : c.id);
+                      setCurrentPage(1);
+                    }}
+                  >
+                    <span>{c.name}</span>
+                    <span className={`badge rounded-pill font-mono ${isSelected ? 'bg-warning text-dark' : 'bg-light text-secondary border'}`}>
+                      {c.count} • {c.weight.toFixed(2)} ct
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="table-responsive">
-          <table className="table table-custom table-hover align-middle mb-0">
+          <table className="table table-custom table-sticky-first table-hover align-middle mb-0">
             <thead>
               <tr>
                 <th style={{ width: '45px' }}>#</th>
@@ -412,6 +878,7 @@ const WorkerDetails = () => {
           </div>
         )}
       </div>
+      )}
 
       <DiamondTimelineModal
         isOpen={isTimelineOpen}
