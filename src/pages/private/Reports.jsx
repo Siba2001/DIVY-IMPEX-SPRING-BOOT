@@ -217,6 +217,7 @@ const Reports = () => {
     const exportRows = reportData.map((d) => ({
       Barcode: d.barcode,
       RoughCutNo: d.roughCutNo || '',
+      SrNo: d.serialNo || '',
       Company: d.companyName,
       CompanyCode: d.companyCode,
       Shape: d.shape || d.size || '-',
@@ -257,6 +258,7 @@ const Reports = () => {
     const exportRows = reportData.map((d) => ({
       Barcode: d.barcode,
       RoughCutNo: d.roughCutNo || '',
+      SrNo: d.serialNo || '',
       Company: d.companyName,
       CompanyCode: d.companyCode,
       Shape: d.shape || d.size || '-',
@@ -275,6 +277,26 @@ const Reports = () => {
       generatedBy: user?.name || user?.username || 'Admin Manager',
       scope: `${selectedCompany ? selectedCompany.name : 'All Companies'} | ${fromDate || 'Start'} to ${toDate || 'Present'}`
     });
+  };
+
+  const renderSerialNoBadge = (serialNo) => {
+    if (serialNo === null || serialNo === undefined || String(serialNo).trim() === '') return null;
+    return (
+      <div className="mt-1">
+        <span
+          className="badge font-mono rounded-pill px-2 py-0.5"
+          style={{
+            backgroundColor: '#FEF3C7',
+            color: '#92400E',
+            border: '1px solid #FDE68A',
+            fontSize: '0.70rem',
+            fontWeight: 600
+          }}
+        >
+          Sr: #{serialNo}
+        </span>
+      </div>
+    );
   };
 
   return (
@@ -712,7 +734,10 @@ const Reports = () => {
                                         {rowItem.diamonds.map((dia, dIdx) => (
                                           <tr key={dia.id || dIdx}>
                                             <td>{dIdx + 1}</td>
-                                            <td className="fw-bold font-mono" style={{ color: '#0A192F' }}>{dia.barcode}</td>
+                                            <td className="fw-bold font-mono" style={{ color: '#0A192F' }}>
+                                              <div>{dia.barcode}</div>
+                                              {renderSerialNoBadge(dia.serialNo)}
+                                            </td>
                                             <td className="font-mono text-muted">{dia.roughCutNo || '-'}</td>
                                             <td>{dia.companyName}</td>
                                             <td>
@@ -815,6 +840,7 @@ const Reports = () => {
                         <td>{startIndex + idx + 1}</td>
                         <td>
                           <span className="font-heading fw-bold text-navy">{d.barcode}</span>
+                          {renderSerialNoBadge(d.serialNo)}
                         </td>
                         <td className="font-mono text-muted small">{d.roughCutNo || '-'}</td>
                         <td>

@@ -35,6 +35,13 @@ app:
   jwt:
     secret: ${JWT_SECRET:}
     expiration-ms: ${JWT_EXPIRATION_MS:43200000} # 12 hours (factory shift duration)
+  auth:
+    cookie:
+      name: ${AUTH_COOKIE_NAME:divy_auth_token}
+      portal-name: ${PORTAL_COOKIE_NAME:divy_portal_token}
+      secure: ${AUTH_COOKIE_SECURE:true}
+      same-site: ${AUTH_COOKIE_SAME_SITE:Lax}
+      max-age-seconds: ${AUTH_COOKIE_MAX_AGE_SECONDS:43200}
   security:
     admin-portal-key: ${ADMIN_PORTAL_KEY:}
     initial-admin-username: ${INITIAL_ADMIN_USERNAME:}

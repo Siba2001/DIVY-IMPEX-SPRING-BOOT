@@ -1,16 +1,20 @@
 package com.divyimpex;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -18,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -49,8 +54,9 @@ class DivyImpexIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    private String loginAndGetToken(String username, String password) throws Exception {
+    private Cookie loginAndGetCookie(String username, String password) throws Exception {
         MvcResult res = mockMvc.perform(post("/api/auth/login")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "username", username,
@@ -59,38 +65,67 @@ class DivyImpexIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.success", is(true)))
+                .andExpect(jsonPath("$.data.sessionToken").doesNotExist())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("HttpOnly")))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("SameSite=Lax")))
                 .andReturn();
 
-        JsonNode root = objectMapper.readTree(res.getResponse().getContentAsString());
-        return root.path("data").path("sessionToken").asText();
+        Cookie cookie = res.getResponse().getCookie("divy_auth_token");
+        assertNotNull(cookie, "divy_auth_token HttpOnly cookie must be set on login");
+        return cookie;
     }
 
     @Test
     void healthAndSecurityAndFullWorkflow() throws Exception {
-        // 1. Health endpoint is public
+        // 1. Health endpoint and CSRF endpoint are public
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.status", is("UP")));
 
-        // 2. Unauthenticated access to protected endpoint returns 401
+        mockMvc.perform(get("/api/auth/csrf"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.token").isNotEmpty());
+
+        // 2. Unauthenticated access to protected endpoints returns 401
         mockMvc.perform(get("/api/data/initial"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success", is(false)));
 
-        // 3. Login with bootstrapped admin
-        String adminToken = loginAndGetToken(TEST_ADMIN_USER, TEST_ADMIN_PASS);
+        mockMvc.perform(get("/api/auth/me"))
+                .andExpect(status().isUnauthorized());
 
-        // 4. Verify admin portal key
+        // 3. Login with bootstrapped admin via HttpOnly cookie + CSRF
+        Cookie adminCookie = loginAndGetCookie(TEST_ADMIN_USER, TEST_ADMIN_PASS);
+
+        // Verify /api/auth/me returns user info from HttpOnly cookie
+        mockMvc.perform(get("/api/auth/me").cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.authenticated", is(true)))
+                .andExpect(jsonPath("$.data.user.username", is(TEST_ADMIN_USER)));
+
+        // Mutating request without CSRF token must be rejected with 403 Forbidden
+        mockMvc.perform(post("/api/companies")
+                        .cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("name", "NoCsrf", "code", "NC"))))
+                .andExpect(status().isForbidden());
+
+        // 4. Verify admin portal key sets HttpOnly portal cookie without exposing token in JSON
         mockMvc.perform(post("/api/auth/verify-admin-access")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("key", TEST_PORTAL_KEY))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.success", is(true)));
+                .andExpect(jsonPath("$.data.success", is(true)))
+                .andExpect(jsonPath("$.data.sessionToken").doesNotExist())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("divy_portal_token=")));
 
         // 5. Create Company
         MvcResult compRes = mockMvc.perform(post("/api/companies")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "name", "Sparkle Gems Pvt Ltd",
@@ -106,7 +141,8 @@ class DivyImpexIntegrationTest {
 
         // 6. Create Worker
         MvcResult workerRes = mockMvc.perform(post("/api/workers")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "employeeId", "EMP-101",
@@ -122,7 +158,8 @@ class DivyImpexIntegrationTest {
 
         // 7. Create Worker User Account & verify Role Enforcement
         mockMvc.perform(post("/api/users")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "username", "karan",
@@ -134,20 +171,22 @@ class DivyImpexIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.success", is(true)));
 
-        String workerToken = loginAndGetToken("karan", "pass1234");
+        Cookie workerCookie = loginAndGetCookie("karan", "pass1234");
 
         // Worker cannot access /api/users or create companies
-        mockMvc.perform(get("/api/users").header("Authorization", "Bearer " + workerToken))
+        mockMvc.perform(get("/api/users").cookie(workerCookie))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/companies")
-                        .header("Authorization", "Bearer " + workerToken)
+                        .cookie(workerCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("name", "X", "code", "X"))))
                 .andExpect(status().isForbidden());
 
         // 8. Receive Diamond Batch
         MvcResult batchRes = mockMvc.perform(post("/api/diamonds/receive-batch")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "companyId", companyId,
@@ -174,7 +213,8 @@ class DivyImpexIntegrationTest {
 
         // Duplicate barcode + roughCutNo is rejected with 409 Conflict
         mockMvc.perform(post("/api/diamonds/receive-batch")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "companyId", companyId,
@@ -186,9 +226,25 @@ class DivyImpexIntegrationTest {
                         ))))
                 .andExpect(status().isConflict());
 
+        // Edit diamond updates in-place without creating duplicates
+        mockMvc.perform(put("/api/diamonds")
+                        .cookie(adminCookie)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "id", diamondId,
+                                "originalBarcode", "00123",
+                                "barcode", "00123",
+                                "serialNo", "SR-01-EDITED"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id", is(diamondId)))
+                .andExpect(jsonPath("$.data.serialNo", is("SR-01-EDITED")));
+
         // 9. Assign Diamond to Worker
         mockMvc.perform(post("/api/diamonds/assign-batch")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "diamondIds", List.of(diamondId),
@@ -199,23 +255,38 @@ class DivyImpexIntegrationTest {
                 .andExpect(jsonPath("$.data.assignedCount", is(1)))
                 .andExpect(jsonPath("$.data.workerName", is("Karan Patel")));
 
+        // Duplicate assignment of already-ASSIGNED diamond must be rejected with 409 Conflict
+        mockMvc.perform(post("/api/diamonds/assign-batch")
+                        .cookie(adminCookie)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "diamondIds", List.of(diamondId),
+                                "workerId", workerId,
+                                "assignedBy", "Admin Manager"
+                        ))))
+                .andExpect(status().isConflict());
+
         // 10. Worker Start Work -> Complete Work -> Deposit
         mockMvc.perform(post("/api/diamonds/start-work")
-                        .header("Authorization", "Bearer " + workerToken)
+                        .cookie(workerCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("barcode", "00123"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status", is("IN PROGRESS")));
 
         mockMvc.perform(post("/api/diamonds/complete-work")
-                        .header("Authorization", "Bearer " + workerToken)
+                        .cookie(workerCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("barcode", "00123"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status", is("WORK COMPLETED")));
 
         mockMvc.perform(post("/api/diamonds/deposit")
-                        .header("Authorization", "Bearer " + workerToken)
+                        .cookie(workerCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("barcode", "00123"))))
                 .andExpect(status().isOk())
@@ -223,7 +294,8 @@ class DivyImpexIntegrationTest {
 
         // 11. QC Verify Diamond -> COMPLETED
         mockMvc.perform(post("/api/diamonds/verify")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "diamondId", diamondId,
@@ -238,7 +310,8 @@ class DivyImpexIntegrationTest {
 
         // 12. Dispatch / Submit to Company -> RETURNED
         mockMvc.perform(post("/api/dispatches/submit")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "companyId", companyId,
@@ -251,18 +324,27 @@ class DivyImpexIntegrationTest {
                 .andExpect(jsonPath("$.data.challanNo", is("DC-SGPL-001")))
                 .andExpect(jsonPath("$.data.diamondsCount", is(1)));
 
-        // 13. Check Initial Data, Statuses, statusId Filter & History
-        mockMvc.perform(get("/api/statuses").header("Authorization", "Bearer " + adminToken))
+        // 13. Check Initial Data, Paged Endpoints, Statuses, statusId Filter & History
+        mockMvc.perform(get("/api/statuses").cookie(adminCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(10)));
 
-        mockMvc.perform(get("/api/diamonds?statusId=9").header("Authorization", "Bearer " + adminToken))
+        mockMvc.perform(get("/api/diamonds?statusId=9").cookie(adminCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].status", is("RETURNED")))
                 .andExpect(jsonPath("$.data[0].statusId", is(9)));
 
-        mockMvc.perform(get("/api/data/initial").header("Authorization", "Bearer " + adminToken))
+        mockMvc.perform(get("/api/diamonds/paged?page=0&size=10").cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content", hasSize(1)))
+                .andExpect(jsonPath("$.data.totalElements", is(1)));
+
+        mockMvc.perform(get("/api/histories/paged?page=0&size=5").cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content", hasSize(5)));
+
+        mockMvc.perform(get("/api/data/initial").cookie(adminCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.diamonds", hasSize(1)))
                 .andExpect(jsonPath("$.data.diamonds[0].status", is("RETURNED")))
@@ -270,21 +352,22 @@ class DivyImpexIntegrationTest {
                 .andExpect(jsonPath("$.data.statuses", hasSize(10)))
                 .andExpect(jsonPath("$.data.dispatches", hasSize(1)));
 
-        mockMvc.perform(get("/api/histories/diamond?query=00123").header("Authorization", "Bearer " + adminToken))
+        mockMvc.perform(get("/api/histories/diamond?query=00123").cookie(adminCookie))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data", hasSize(8)));
+                .andExpect(jsonPath("$.data", hasSize(9)));
 
         // 14. Clean up test user
-        mockMvc.perform(delete("/api/users/karan").header("Authorization", "Bearer " + adminToken))
+        mockMvc.perform(delete("/api/users/karan").cookie(adminCookie).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.success", is(true)));
 
-        // 15. Logout revokes JWT immediately
-        mockMvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + adminToken))
+        // 15. Logout clears cookie and revokes JWT immediately
+        mockMvc.perform(post("/api/auth/logout").cookie(adminCookie).with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.success", is(true)));
+                .andExpect(jsonPath("$.data.success", is(true)))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
 
-        mockMvc.perform(get("/api/data/initial").header("Authorization", "Bearer " + adminToken))
+        mockMvc.perform(get("/api/data/initial").cookie(adminCookie))
                 .andExpect(status().isUnauthorized());
     }
 }

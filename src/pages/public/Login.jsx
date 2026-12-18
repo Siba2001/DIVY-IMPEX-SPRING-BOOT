@@ -11,19 +11,7 @@ const Login = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Read session expiry notice if redirected from auto-logout
-  const [sessionNotice] = useState(() => {
-    try {
-      const notice = localStorage.getItem('divy_auth_session_notice');
-      if (notice) {
-        localStorage.removeItem('divy_auth_session_notice');
-        return notice;
-      }
-    } catch { }
-    return '';
-  });
-
-  const { login } = useAuth();
+  const { login, sessionNotice } = useAuth();
   const navigate = useNavigate();
   const formRef = useRef(null);
 

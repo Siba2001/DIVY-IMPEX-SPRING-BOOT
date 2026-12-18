@@ -31,7 +31,11 @@ const WorkerAssignment = () => {
   const [selectedDiamondIds, setSelectedDiamondIds] = useState(() => {
     const initialBc = searchParams.get('barcode');
     if (initialBc && diamonds && diamonds.length > 0) {
-      const match = diamonds.find((d) => String(d.barcode || '').toUpperCase() === initialBc.toUpperCase());
+      const match = diamonds.find(
+        (d) =>
+          String(d.barcode || '').toUpperCase() === initialBc.toUpperCase() &&
+          (d.status === 'RECEIVED' || d.status === 'REWORK')
+      );
       return match ? [match.id] : [];
     }
     return [];
@@ -63,7 +67,7 @@ const WorkerAssignment = () => {
     if (selectedCompanyId && d.companyId !== selectedCompanyId) return false;
     if (statusFilter === 'RECEIVED' && d.status !== 'RECEIVED') return false;
     if (statusFilter === 'REWORK' && d.status !== 'REWORK') return false;
-    return d.status === 'RECEIVED' || d.status === 'REWORK' || !d.assignedWorkerId;
+    return d.status === 'RECEIVED' || d.status === 'REWORK';
   });
 
   // 2. Filtered diamonds based on instant search (barcode, serial #, rough #, weight, company, shape, process)
@@ -185,6 +189,7 @@ const WorkerAssignment = () => {
   // Submit batch assignment
   const handleAssignSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError('');
     setSuccess('');
 

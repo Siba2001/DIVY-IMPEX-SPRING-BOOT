@@ -2,6 +2,8 @@ package com.divyimpex;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -10,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -48,8 +51,9 @@ class WorkerPaymentIntegrationTest {
 
     @Test
     void workerPaymentLifecycleExcludesReworkAndReturnAndPreventsDuplicatePayment() throws Exception {
-        // 1. Login as Admin
+        // 1. Login as Admin via HttpOnly cookie + CSRF
         MvcResult loginRes = mockMvc.perform(post("/api/auth/login")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "username", TEST_ADMIN_USER,
@@ -57,12 +61,13 @@ class WorkerPaymentIntegrationTest {
                         ))))
                 .andExpect(status().isOk())
                 .andReturn();
-        String adminToken = objectMapper.readTree(loginRes.getResponse().getContentAsString())
-                .path("data").path("sessionToken").asText();
+        Cookie adminCookie = loginRes.getResponse().getCookie("divy_auth_token");
+        assertNotNull(adminCookie);
 
         // 2. Create Company & Worker with initial rate 500.00/ct
         MvcResult compRes = mockMvc.perform(post("/api/companies")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "name", "Pay Gems",
@@ -73,7 +78,8 @@ class WorkerPaymentIntegrationTest {
         String companyId = objectMapper.readTree(compRes.getResponse().getContentAsString()).path("data").path("id").asText();
 
         MvcResult workerRes = mockMvc.perform(post("/api/workers")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "employeeId", "EMP-PAY1",
@@ -89,7 +95,8 @@ class WorkerPaymentIntegrationTest {
 
         // 3. Receive 4 diamonds (weights: 2.0, 1.5, 3.0, 4.0)
         MvcResult batchRes = mockMvc.perform(post("/api/diamonds/receive-batch")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "companyId", companyId,
@@ -110,7 +117,8 @@ class WorkerPaymentIntegrationTest {
 
         // Assign all 4 to worker
         mockMvc.perform(post("/api/diamonds/assign-batch")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "diamondIds", List.of(d1, d2, d3, d4),
@@ -120,14 +128,16 @@ class WorkerPaymentIntegrationTest {
 
         // Deposit PAY-1 at rate 500.00 -> 2.0 * 500 = 1000.00
         mockMvc.perform(post("/api/diamonds/deposit")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("diamondId", d1, "barcode", "PAY-1"))))
                 .andExpect(status().isOk());
 
         // Update worker rate to 600.00 (previous deposit PAY-1 stays at 500.00)
         mockMvc.perform(put("/api/workers/" + workerId)
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("paymentRate", 600.00))))
                 .andExpect(status().isOk())
@@ -135,19 +145,22 @@ class WorkerPaymentIntegrationTest {
 
         // Deposit PAY-2 at rate 600.00 -> 1.5 * 600 = 900.00
         mockMvc.perform(post("/api/diamonds/deposit")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("diamondId", d2, "barcode", "PAY-2"))))
                 .andExpect(status().isOk());
 
         // Deposit PAY-3 then mark REWORK -> must be excluded
         mockMvc.perform(post("/api/diamonds/deposit")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("diamondId", d3, "barcode", "PAY-3"))))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/diamonds/verify")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "diamondId", d3, "barcode", "PAY-3", "actualWeight", 2.9, "isApproved", false
@@ -156,12 +169,14 @@ class WorkerPaymentIntegrationTest {
 
         // Deposit PAY-4 then mark WORKER RETURN -> must be excluded
         mockMvc.perform(post("/api/diamonds/deposit")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("diamondId", d4, "barcode", "PAY-4"))))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/diamonds/return-unworkable")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "diamondId", d4, "barcode", "PAY-4", "remarks", "Crack"
@@ -170,7 +185,7 @@ class WorkerPaymentIntegrationTest {
 
         // Verify pending summary: 2.0 + 1.5 = 3.5000 ct, 1000 + 900 = 1900.00
         mockMvc.perform(get("/api/worker-payments/worker/" + workerId + "/pending")
-                        .header("Authorization", "Bearer " + adminToken))
+                        .cookie(adminCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.pendingDepositsCount", is(2)))
                 .andExpect(jsonPath("$.data.totalPendingWeight", is(3.5)))
@@ -178,7 +193,8 @@ class WorkerPaymentIntegrationTest {
 
         // Settle payment (Cycle #1)
         mockMvc.perform(post("/api/worker-payments/pay")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "workerId", workerId,
@@ -195,7 +211,8 @@ class WorkerPaymentIntegrationTest {
 
         // Duplicate payment attempt must fail (409 Conflict)
         mockMvc.perform(post("/api/worker-payments/pay")
-                        .header("Authorization", "Bearer " + adminToken)
+                        .cookie(adminCookie)
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "workerId", workerId,
@@ -206,14 +223,14 @@ class WorkerPaymentIntegrationTest {
 
         // Pending balance is now 0
         mockMvc.perform(get("/api/worker-payments/worker/" + workerId + "/pending")
-                        .header("Authorization", "Bearer " + adminToken))
+                        .cookie(adminCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalPendingWeight", is(0.0)))
                 .andExpect(jsonPath("$.data.totalPayableAmount", is(0.0)));
 
         // Rate history has 2 records (500.00 -> 600.00)
         mockMvc.perform(get("/api/worker-payments/worker/" + workerId + "/rates")
-                        .header("Authorization", "Bearer " + adminToken))
+                        .cookie(adminCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(2)));
     }

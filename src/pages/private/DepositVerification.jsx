@@ -371,8 +371,6 @@ const DepositVerification = () => {
                     zIndex: 1050,
                     width: '100%',
                     minWidth: '320px',
-                    maxHeight: '320px',
-                    overflowY: 'auto',
                     boxShadow: '0 14px 35px rgba(0,0,0,0.12)'
                   }}
                 >
@@ -385,62 +383,64 @@ const DepositVerification = () => {
                     </span>
                   </div>
 
-                  {suggestions.length === 0 ? (
-                    <div className="p-3 text-center text-muted small">
-                      No active assigned diamonds matching "<strong>{inputBarcode}</strong>".
-                    </div>
-                  ) : (
-                    suggestions.map((d) => (
-                      <div
-                        key={d.id || d.barcode}
-                        className="p-3 border-bottom d-flex align-items-center justify-content-between text-start"
-                        style={{ cursor: 'pointer', transition: 'background-color 0.15s ease' }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#F8FAFC')}
-                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#FFFFFF')}
-                        onClick={() => handleSelectSuggestion(d)}
-                      >
-                        <div className="d-flex align-items-center gap-2.5 me-3">
-                          <div>
-                            <div className="d-flex align-items-center flex-wrap gap-1.5">
-                              <span className="fw-bold font-heading fs-6" style={{ color: '#0A192F' }}>
-                                {d.barcode}
-                              </span>
-                              {d.serialNo && (
-                                <span
-                                  className="badge font-mono rounded-pill px-2 py-0.5"
-                                  style={{
-                                    backgroundColor: '#FEF3C7',
-                                    color: '#92400E',
-                                    border: '1px solid #FDE68A',
-                                    fontSize: '0.72rem',
-                                    fontWeight: 600
-                                  }}
-                                >
-                                  Sr: #{d.serialNo}
+                  <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
+                    {suggestions.length === 0 ? (
+                      <div className="p-3 text-center text-muted small">
+                        No active assigned diamonds matching "<strong>{inputBarcode}</strong>".
+                      </div>
+                    ) : (
+                      suggestions.map((d) => (
+                        <div
+                          key={d.id || d.barcode}
+                          className="p-3 border-bottom d-flex align-items-center justify-content-between text-start"
+                          style={{ cursor: 'pointer', transition: 'background-color 0.15s ease' }}
+                          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#F8FAFC')}
+                          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#FFFFFF')}
+                          onClick={() => handleSelectSuggestion(d)}
+                        >
+                          <div className="d-flex align-items-center gap-2.5 me-3">
+                            <div>
+                              <div className="d-flex align-items-center flex-wrap gap-1.5">
+                                <span className="fw-bold font-heading fs-6" style={{ color: '#0A192F' }}>
+                                  {d.barcode}
                                 </span>
-                              )}
-                              {d.roughCutNo && (
-                                <span className="badge bg-light text-secondary border font-mono fw-normal" style={{ fontSize: '0.72rem' }}>
-                                  #{d.roughCutNo}
-                                </span>
-                              )}
-                              {(d.shape || d.size) && (
-                                <span className="badge bg-info bg-opacity-10 text-navy border font-mono" style={{ fontSize: '0.72rem' }}>
-                                  {d.shape || d.size}
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-muted mt-0.5" style={{ fontSize: '0.8rem' }}>
-                              Worker: <span className="text-dark fw-semibold">{d.assignedWorkerName}</span> • <span className="text-primary fw-semibold">{d.companyCode || d.companyName || 'DIVY'}</span> • <span className="fw-semibold text-dark">{d.weight} ct</span>
+                                {d.serialNo && (
+                                  <span
+                                    className="badge font-mono rounded-pill px-2 py-0.5"
+                                    style={{
+                                      backgroundColor: '#FEF3C7',
+                                      color: '#92400E',
+                                      border: '1px solid #FDE68A',
+                                      fontSize: '0.72rem',
+                                      fontWeight: 600
+                                    }}
+                                  >
+                                    Sr: #{d.serialNo}
+                                  </span>
+                                )}
+                                {d.roughCutNo && (
+                                  <span className="badge bg-light text-secondary border font-mono fw-normal" style={{ fontSize: '0.72rem' }}>
+                                    #{d.roughCutNo}
+                                  </span>
+                                )}
+                                {(d.shape || d.size) && (
+                                  <span className="badge bg-info bg-opacity-10 text-navy border font-mono" style={{ fontSize: '0.72rem' }}>
+                                    {d.shape || d.size}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-muted mt-0.5" style={{ fontSize: '0.8rem' }}>
+                                Worker: <span className="text-dark fw-semibold">{d.assignedWorkerName}</span> • <span className="text-primary fw-semibold">{d.companyCode || d.companyName || 'DIVY'}</span> • <span className="fw-semibold text-dark">{d.weight} ct</span>
+                              </div>
                             </div>
                           </div>
+                          <div className="flex-shrink-0">
+                            <Badge status={d.status} />
+                          </div>
                         </div>
-                        <div className="flex-shrink-0">
-                          <Badge status={d.status} />
-                        </div>
-                      </div>
-                    ))
-                  )}
+                      ))
+                    )}
+                  </div>
                 </div>
               )}
             </form>

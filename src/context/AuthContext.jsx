@@ -1,12 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { apiService, TOKEN_STORAGE_KEY } from '../services/apiService';
+import { apiService } from '../services/apiService';
+import { queryClient } from '../lib/queryClient';
 
 const AuthContext = createContext();
-
-const USERS_CACHE_KEY = 'divy_users_directory_cache';
-const AUTH_SESSION_KEY = 'divy_auth_user';
-const LAST_ACTIVITY_KEY = 'divy_auth_last_activity';
-const SESSION_NOTICE_KEY = 'divy_auth_session_notice';
 
 // =========================================================================
 // SHARED WORKSTATION TIMEOUT LIMITS (Manufacturing Security Standards)
@@ -16,111 +12,73 @@ const INACTIVITY_TIMEOUT_MS = 60 * 60 * 1000;
 // 2. Absolute Session Limit: 12 hours (covers standard factory shift)
 const MAX_SHIFT_DURATION_MS = 12 * 60 * 60 * 1000;
 
-const loadCachedUsers = () => {
-  try {
-    const raw = localStorage.getItem(USERS_CACHE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
-      }
-    }
-  } catch (e) {
-    console.error('Error reading cached users directory:', e);
-  }
-  return [];
-};
-
-// Validates whether the stored session is still fresh and backed by a server token
-const getInitialValidSession = () => {
-  try {
-    const saved = localStorage.getItem(AUTH_SESSION_KEY);
-    if (!saved) return null;
-
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
-    if (!token) {
-      localStorage.removeItem(AUTH_SESSION_KEY);
-      localStorage.removeItem(LAST_ACTIVITY_KEY);
-      return null;
-    }
-
-    const parsed = JSON.parse(saved);
-    if (!parsed) return null;
-
-    const now = Date.now();
-    const lastActiveStr = localStorage.getItem(LAST_ACTIVITY_KEY);
-    const lastActiveTime = lastActiveStr ? parseInt(lastActiveStr, 10) : (parsed.loginTime || now);
-    const loginTime = parsed.loginTime || lastActiveTime;
-
-    // Check if session has exceeded 60m inactivity
-    if (now - lastActiveTime > INACTIVITY_TIMEOUT_MS) {
-      localStorage.removeItem(AUTH_SESSION_KEY);
-      localStorage.removeItem(LAST_ACTIVITY_KEY);
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      localStorage.setItem(
-        SESSION_NOTICE_KEY,
-        'Your session expired due to 60 minutes of inactivity to protect this shared workstation. Please sign in again.'
-      );
-      return null;
-    }
-
-    // Check if session exceeded 12-hour max shift duration
-    if (now - loginTime > MAX_SHIFT_DURATION_MS) {
-      localStorage.removeItem(AUTH_SESSION_KEY);
-      localStorage.removeItem(LAST_ACTIVITY_KEY);
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      localStorage.setItem(
-        SESSION_NOTICE_KEY,
-        'Your 12-hour factory shift session limit has ended. Please sign in again.'
-      );
-      return null;
-    }
-
-    return parsed;
-  } catch {
-    return null;
-  }
-};
-
 export const AuthProvider = ({ children }) => {
-  const [users, setUsers] = useState(loadCachedUsers);
-  const [user, setUser] = useState(getInitialValidSession);
-  const lastActivityUpdateRef = useRef(Date.now());
+  const [users, setUsers] = useState([]);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [sessionNotice, setSessionNotice] = useState('');
+  const lastActivityRef = useRef(Date.now());
+  const loginTimeRef = useRef(Date.now());
+
+  const clearClientCaches = useCallback(() => {
+    setUser(null);
+    setUsers([]);
+    queryClient.clear();
+  }, []);
 
   // Perform secure automatic logout with notice
   const performAutoLogout = useCallback((reasonMessage) => {
-    setUser(null);
-    setUsers([]);
+    clearClientCaches();
     apiService.logoutSession();
-    localStorage.removeItem(AUTH_SESSION_KEY);
-    localStorage.removeItem(LAST_ACTIVITY_KEY);
-    localStorage.removeItem(USERS_CACHE_KEY);
     if (reasonMessage) {
-      localStorage.setItem(SESSION_NOTICE_KEY, reasonMessage);
+      setSessionNotice(reasonMessage);
     }
-  }, []);
+  }, [clearClientCaches]);
 
   // Standard user-initiated logout
   const logout = useCallback(() => {
-    setUser(null);
-    setUsers([]);
+    clearClientCaches();
+    setSessionNotice('');
     apiService.logoutSession();
-    localStorage.removeItem(AUTH_SESSION_KEY);
-    localStorage.removeItem(LAST_ACTIVITY_KEY);
-    localStorage.removeItem(SESSION_NOTICE_KEY);
-    localStorage.removeItem(USERS_CACHE_KEY);
+  }, [clearClientCaches]);
+
+  // Restore session from HttpOnly cookie on initial app load
+  useEffect(() => {
+    let active = true;
+    const bootstrapSession = async () => {
+      try {
+        await apiService.ensureCsrf();
+        const sessionUser = await apiService.getCurrentSession();
+        if (!active) return;
+        if (sessionUser) {
+          const now = Date.now();
+          loginTimeRef.current = now;
+          lastActivityRef.current = now;
+          setUser({ ...sessionUser, loginTime: now });
+        } else {
+          setUser(null);
+        }
+      } catch {
+        if (active) setUser(null);
+      } finally {
+        if (active) setAuthLoading(false);
+      }
+    };
+    bootstrapSession();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Fetch registered users directory from database (admin-only endpoint)
   const refreshUsers = useCallback(async () => {
     try {
       const remoteUsers = await apiService.getUsers();
-      if (Array.isArray(remoteUsers) && remoteUsers.length > 0) {
+      if (Array.isArray(remoteUsers)) {
         setUsers(remoteUsers);
-        localStorage.setItem(USERS_CACHE_KEY, JSON.stringify(remoteUsers));
       }
     } catch (e) {
-      console.warn('[DIVY Auth] Could not fetch remote users, using cached directory:', e);
+      console.warn('[DIVY Auth] Could not fetch remote users:', e);
     }
   }, []);
 
@@ -140,19 +98,15 @@ export const AuthProvider = ({ children }) => {
   }, [performAutoLogout]);
 
   // =========================================================================
-  // SHARED COMPUTER INACTIVITY TRACKER & EXPIRY TIMER
+  // SHARED COMPUTER INACTIVITY TRACKER & EXPIRY TIMER (In-Memory)
   // =========================================================================
   useEffect(() => {
     if (!user) return;
 
-    // Throttled activity updater (records timestamp at most once every 10 seconds)
     const recordUserActivity = () => {
       const now = Date.now();
-      if (now - lastActivityUpdateRef.current > 10000) {
-        lastActivityUpdateRef.current = now;
-        try {
-          localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
-        } catch { }
+      if (now - lastActivityRef.current > 10000) {
+        lastActivityRef.current = now;
       }
     };
 
@@ -161,54 +115,26 @@ export const AuthProvider = ({ children }) => {
       window.addEventListener(evt, recordUserActivity, { passive: true });
     });
 
-    // Check expiration every 30 seconds
     const intervalTimer = setInterval(() => {
-      const saved = localStorage.getItem(AUTH_SESSION_KEY);
-      if (!saved) {
-        setUser(null);
-        return;
-      }
-
       const now = Date.now();
-      const lastActiveStr = localStorage.getItem(LAST_ACTIVITY_KEY);
-      const lastActiveTime = lastActiveStr ? parseInt(lastActiveStr, 10) : now;
-      const loginTime = user.loginTime || lastActiveTime;
-
-      // 1. Inactivity timeout check (60 minutes)
-      if (now - lastActiveTime > INACTIVITY_TIMEOUT_MS) {
-        performAutoLogout(
-          'Your session expired due to 60 minutes of inactivity to protect this shared workstation. Please sign in again.'
-        );
+      if (now - lastActivityRef.current > INACTIVITY_TIMEOUT_MS) {
+        performAutoLogout('Your session expired due to 60 minutes of inactivity. Please sign in again.');
         return;
       }
-
-      // 2. Absolute 12-hour session limit check
-      if (now - loginTime > MAX_SHIFT_DURATION_MS) {
-        performAutoLogout(
-          'Your 12-hour factory shift session limit has ended. Please sign in again.'
-        );
-        return;
+      if (now - loginTimeRef.current > MAX_SHIFT_DURATION_MS) {
+        performAutoLogout('Your 12-hour factory shift session limit has ended. Please sign in again.');
       }
     }, 30000);
-
-    // Sync across multiple browser tabs
-    const handleStorageChange = (e) => {
-      if (e.key === AUTH_SESSION_KEY && !e.newValue) {
-        setUser(null);
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
 
     return () => {
       activityEvents.forEach((evt) => {
         window.removeEventListener(evt, recordUserActivity);
       });
       clearInterval(intervalTimer);
-      window.removeEventListener('storage', handleStorageChange);
     };
   }, [user, performAutoLogout]);
 
-  // Authenticate user via Backend SHA-256 verification
+  // Authenticate user via HttpOnly Cookie + CSRF
   const login = async (username, password) => {
     const cleanUser = String(username || '').trim().toLowerCase();
     const cleanPass = String(password || '').trim();
@@ -220,24 +146,18 @@ export const AuthProvider = ({ children }) => {
     try {
       const result = await apiService.loginUser(cleanUser, cleanPass);
       if (result && result.success && result.user) {
-        if (!result.sessionToken) {
-          return {
-            success: false,
-            message: 'Backend response is missing sessionToken. Please verify the Spring Boot backend is running.'
-          };
-        }
+        const now = Date.now();
+        loginTimeRef.current = now;
+        lastActivityRef.current = now;
         const sessionPayload = {
           ...result.user,
-          loginTime: Date.now()
+          loginTime: now
         };
         setUser(sessionPayload);
-        localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(sessionPayload));
-        localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
-        localStorage.removeItem(SESSION_NOTICE_KEY);
+        setSessionNotice('');
         return { success: true, user: sessionPayload };
-      } else {
-        return { success: false, message: result?.message || 'Invalid username or password!' };
       }
+      return { success: false, message: result?.message || 'Invalid username or password!' };
     } catch (err) {
       return { success: false, message: err.message || 'Authentication failed. Please verify credentials or network connection.' };
     }
@@ -327,9 +247,7 @@ export const AuthProvider = ({ children }) => {
       if (result && result.success) {
         await refreshUsers();
         if (user && user.username.toLowerCase() === cleanOld.toLowerCase()) {
-          const updatedSession = { ...user, username: cleanNew };
-          setUser(updatedSession);
-          localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(updatedSession));
+          setUser({ ...user, username: cleanNew });
         }
         return { success: true, message: result.message || `User ID changed to "${cleanNew}"!` };
       }
@@ -365,7 +283,6 @@ export const AuthProvider = ({ children }) => {
     try {
       const ok = await apiService.verifyAdminAccess(cleanKey);
       if (ok) {
-        // Refresh users in background so Admin Security Portal unlocks immediately
         refreshUsers();
       }
       return ok;
@@ -375,11 +292,16 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const clearSessionNotice = useCallback(() => setSessionNotice(''), []);
+
   return (
     <AuthContext.Provider
       value={{
         user,
         users,
+        authLoading,
+        sessionNotice,
+        clearSessionNotice,
         refreshUsers,
         login,
         logout,

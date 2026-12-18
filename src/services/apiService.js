@@ -1,66 +1,87 @@
 // API Abstraction Service Layer for DIVY IMPEX
-// Connected to Java Spring Boot + MySQL REST API with Local Cache & SWR Support
-
-import { INITIAL_COMPANIES, INITIAL_WORKERS, INITIAL_DIAMONDS, INITIAL_HISTORIES } from '../data/mockData';
-
-// Clear legacy mock data keys from earlier sessions
-try {
-  ['divy_companies_v1', 'divy_workers_v1', 'divy_diamonds_v1', 'divy_histories_v1'].forEach((k) => {
-    localStorage.removeItem(k);
-  });
-} catch (e) { }
-
-export const STORAGE_KEYS = {
-  COMPANIES: 'divy_companies_clean',
-  WORKERS: 'divy_workers_clean',
-  DIAMONDS: 'divy_diamonds_clean',
-  STATUSES: 'divy_statuses_clean',
-  HISTORIES: 'divy_histories_clean',
-  DISPATCHES: 'divy_dispatches_clean',
-  SYNC_MODE: 'divy_sync_mode',
-};
+// Connected to Java Spring Boot + MySQL REST API with HttpOnly Cookie Auth & CSRF Protection
 
 const RAW_API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api').trim();
 const API_BASE_URL = RAW_API_BASE_URL.replace(/\/+$/, '');
 
-export const TOKEN_STORAGE_KEY = 'divy_auth_token';
-export const PORTAL_TOKEN_KEY = 'divy_admin_portal_token';
-
-const ADMIN_PORTAL_ACTIONS = new Set([
-  'getUsers',
-  'createUser',
-  'changeUserPassword',
-  'changeUserId',
-  'deleteUser',
-]);
+const LEGACY_STORAGE_KEYS = [
+  'divy_companies_v1',
+  'divy_workers_v1',
+  'divy_diamonds_v1',
+  'divy_histories_v1',
+  'divy_companies_clean',
+  'divy_workers_clean',
+  'divy_diamonds_clean',
+  'divy_statuses_clean',
+  'divy_histories_clean',
+  'divy_dispatches_clean',
+  'divy_sync_mode',
+  'divy_app_cache_v2',
+  'divy_auth_token',
+  'divy_admin_portal_token',
+  'divy_auth_user',
+  'divy_auth_last_activity',
+  'divy_auth_session_notice',
+  'divy_users_directory_cache',
+];
 
 const UNAUTHENTICATED_PATHS = new Set([
   '/auth/login',
   '/auth/verify-admin-access',
+  '/auth/logout',
+  '/auth/csrf',
   '/health',
 ]);
 
-export const getSessionToken = (action = '') => {
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+export const purgeLegacyBrowserStorage = () => {
   try {
-    if (ADMIN_PORTAL_ACTIONS.has(action)) {
-      return sessionStorage.getItem(PORTAL_TOKEN_KEY) || localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+    LEGACY_STORAGE_KEYS.forEach((k) => {
+      localStorage.removeItem(k);
+      sessionStorage.removeItem(k);
+    });
+  } catch {
+    // Ignore storage access errors
+  }
+};
+
+let inMemoryCsrfToken = '';
+
+const getCsrfTokenFromCookie = () => {
+  if (typeof document === 'undefined' || !document.cookie) return '';
+  const match = document.cookie
+    .split(';')
+    .map((c) => c.trim())
+    .find((c) => c.startsWith('XSRF-TOKEN='));
+  if (!match) return '';
+  try {
+    return decodeURIComponent(match.slice('XSRF-TOKEN='.length));
+  } catch {
+    return match.slice('XSRF-TOKEN='.length);
+  }
+};
+
+const ensureCsrfToken = async () => {
+  const existing = getCsrfTokenFromCookie() || inMemoryCsrfToken;
+  if (existing) return existing;
+  if (!isRemoteApiEnabled()) return '';
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/csrf`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (res.ok) {
+      const json = await res.json();
+      if (json && json.data && json.data.token) {
+        inMemoryCsrfToken = json.data.token;
+      }
     }
-    return localStorage.getItem(TOKEN_STORAGE_KEY) || sessionStorage.getItem(PORTAL_TOKEN_KEY) || '';
   } catch {
-    return '';
+    // Handled by subsequent request if backend is unreachable
   }
+  return getCsrfTokenFromCookie() || inMemoryCsrfToken;
 };
-
-export const clearAuthTokens = () => {
-  try {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    sessionStorage.removeItem(PORTAL_TOKEN_KEY);
-  } catch {
-    // Ignore storage errors
-  }
-};
-
-const currentSyncMode = 'cloud';
 
 const isRemoteApiEnabled = () => {
   return Boolean(API_BASE_URL && API_BASE_URL.startsWith('http'));
@@ -69,21 +90,19 @@ const isRemoteApiEnabled = () => {
 // In-flight mutation cache to absorb rapid multiple clicks/submissions
 const activeMutations = new Map();
 
-// Helper: Call Spring Boot REST API Endpoint
-const callApi = async (path, options = {}, actionName = '') => {
+// Helper: Call Spring Boot REST API Endpoint with HttpOnly Cookie & CSRF Protection
+const callApi = async (path, options = {}) => {
   if (!isRemoteApiEnabled()) {
     throw new Error('Backend API URL is not configured (VITE_API_BASE_URL).');
   }
 
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const isUnauth = UNAUTHENTICATED_PATHS.has(normalizedPath);
-  const sessionToken = isUnauth ? '' : getSessionToken(actionName);
   const method = (options.method || 'GET').toUpperCase();
 
   const handleBackendFailure = (errorMessage, status = 0) => {
     const msg = errorMessage || 'Backend API request failed';
     if (!isUnauth && (status === 401 || /^Unauthorized\b/i.test(msg))) {
-      clearAuthTokens();
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('divy_auth_expired', { detail: msg }));
       }
@@ -92,15 +111,21 @@ const callApi = async (path, options = {}, actionName = '') => {
   };
 
   const executeRequest = async () => {
+    let csrfToken = '';
+    if (MUTATING_METHODS.has(method)) {
+      csrfToken = await ensureCsrfToken();
+    }
+
     const headers = {
       ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
+      ...(csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {}),
       ...(options.headers || {}),
     };
 
     const res = await fetch(`${API_BASE_URL}${normalizedPath}`, {
       method,
       headers,
+      credentials: 'include',
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
 
@@ -150,41 +175,6 @@ const callApi = async (path, options = {}, actionName = '') => {
   });
 
   return reqPromise;
-};
-
-// Helper: Initialize LocalStorage if empty
-const initializeStorage = () => {
-  if (!localStorage.getItem(STORAGE_KEYS.COMPANIES)) {
-    localStorage.setItem(STORAGE_KEYS.COMPANIES, JSON.stringify([]));
-  }
-  if (!localStorage.getItem(STORAGE_KEYS.WORKERS)) {
-    localStorage.setItem(STORAGE_KEYS.WORKERS, JSON.stringify([]));
-  }
-  if (!localStorage.getItem(STORAGE_KEYS.DIAMONDS)) {
-    localStorage.setItem(STORAGE_KEYS.DIAMONDS, JSON.stringify([]));
-  }
-  if (!localStorage.getItem(STORAGE_KEYS.HISTORIES)) {
-    localStorage.setItem(STORAGE_KEYS.HISTORIES, JSON.stringify([]));
-  }
-  if (!localStorage.getItem(STORAGE_KEYS.DISPATCHES)) {
-    localStorage.setItem(STORAGE_KEYS.DISPATCHES, JSON.stringify([]));
-  }
-};
-
-initializeStorage();
-
-const getItem = (key) => {
-  try {
-    return JSON.parse(localStorage.getItem(key) || '[]');
-  } catch (e) {
-    return [];
-  }
-};
-
-const setItem = (key, data) => {
-  try {
-    localStorage.setItem(key, JSON.stringify(data));
-  } catch (e) { }
 };
 
 const MONTHS_MAP = {
@@ -412,7 +402,7 @@ let cachedInitialData = null;
 let lastInitialDataFetchTime = 0;
 const INITIAL_DATA_TTL = 60000;
 
-const persistInitialData = (remoteData) => {
+const normalizeInitialData = (remoteData) => {
   if (!remoteData) return remoteData;
   if (Array.isArray(remoteData.diamonds)) {
     const clean = remoteData.diamonds.map(normalizeDiamond);
@@ -420,19 +410,13 @@ const persistInitialData = (remoteData) => {
   }
   cachedInitialData = remoteData;
   lastInitialDataFetchTime = Date.now();
-  if (remoteData.companies) setItem(STORAGE_KEYS.COMPANIES, remoteData.companies);
-  if (remoteData.workers) setItem(STORAGE_KEYS.WORKERS, remoteData.workers);
-  if (remoteData.diamonds) setItem(STORAGE_KEYS.DIAMONDS, remoteData.diamonds);
-  if (remoteData.statuses) setItem(STORAGE_KEYS.STATUSES, remoteData.statuses);
-  if (remoteData.histories) setItem(STORAGE_KEYS.HISTORIES, remoteData.histories);
-  if (remoteData.dispatches) setItem(STORAGE_KEYS.DISPATCHES, remoteData.dispatches);
   return remoteData;
 };
 
 export const apiService = {
   isRemote: () => isRemoteApiEnabled(),
 
-  getSyncMode: () => currentSyncMode,
+  getSyncMode: () => 'cloud',
 
   setSyncMode: (_mode) => {
     // No-op — always synced with Spring Boot API
@@ -444,152 +428,96 @@ export const apiService = {
     activeMutations.clear();
   },
 
-  // Instant boot using Stale-While-Revalidate pattern backed by Spring Boot MySQL API
   getInitialData: async (forceRefresh = false) => {
     const now = Date.now();
     if (!forceRefresh && cachedInitialData && (now - lastInitialDataFetchTime < INITIAL_DATA_TTL)) {
-      return cachedInitialData;
+      return { ...cachedInitialData, _syncError: null };
     }
 
-    const rawHistories = getItem(STORAGE_KEYS.HISTORIES);
-    const rawDispatches = getItem(STORAGE_KEYS.DISPATCHES);
-    const rawDiamonds = getItem(STORAGE_KEYS.DIAMONDS).map(normalizeDiamond);
-    const localData = {
-      companies: getItem(STORAGE_KEYS.COMPANIES),
-      workers: getItem(STORAGE_KEYS.WORKERS),
-      diamonds: backfillRoughFromHistories(rawDiamonds, rawHistories, rawDispatches),
-      statuses: getItem(STORAGE_KEYS.STATUSES),
-      histories: rawHistories,
-      dispatches: rawDispatches,
-    };
-
-    const hasLocal = localData.companies.length > 0 || localData.workers.length > 0 || localData.diamonds.length > 0;
-
-    if (hasLocal && !cachedInitialData) {
-      cachedInitialData = localData;
-    }
-
-    if (!isRemoteApiEnabled()) {
-      return localData;
-    }
-
-    if (forceRefresh || !hasLocal) {
-      try {
-        const remoteData = await callApi('/data/initial', { method: 'GET' }, 'getInitialData');
-        if (remoteData) {
-          persistInitialData(remoteData);
-          return { ...remoteData, _syncError: null };
-        }
-      } catch (err) {
-        console.warn('[DIVY Sync] Initial data remote fetch failed, falling back to local cache:', err);
-        return { ...localData, _syncError: err.message };
-      }
-      return { ...localData, _syncError: null };
-    }
-
-    callApi('/data/initial', { method: 'GET' }, 'getInitialData')
-      .then((remoteData) => {
-        if (remoteData) {
-          persistInitialData(remoteData);
-          try {
-            window.dispatchEvent(new CustomEvent('divy_remote_sync', { detail: remoteData }));
-          } catch (e) { }
-        }
-      })
-      .catch((e) => {
-        console.warn('[DIVY Sync] Silent background revalidation error:', e);
-      });
-
-    return { ...localData, _syncError: null };
+    const remoteData = await callApi('/data/initial', { method: 'GET' });
+    const normalized = normalizeInitialData(remoteData || {
+      companies: [],
+      workers: [],
+      diamonds: [],
+      statuses: [],
+      histories: [],
+      dispatches: [],
+    });
+    // Purge legacy browser storage only after verified backend database response
+    purgeLegacyBrowserStorage();
+    return { ...normalized, _syncError: null };
   },
 
   resetDataToDefault: async () => {
-    localStorage.setItem(STORAGE_KEYS.COMPANIES, JSON.stringify(INITIAL_COMPANIES));
-    localStorage.setItem(STORAGE_KEYS.WORKERS, JSON.stringify(INITIAL_WORKERS));
-    localStorage.setItem(STORAGE_KEYS.DIAMONDS, JSON.stringify(INITIAL_DIAMONDS));
-    localStorage.setItem(STORAGE_KEYS.HISTORIES, JSON.stringify(INITIAL_HISTORIES));
-    cachedInitialData = null;
-    lastInitialDataFetchTime = 0;
+    apiService.clearCache();
     return true;
   },
 
   // ==================== COMPANIES API ====================
   getCompanies: async () => {
-    const companies = await callApi('/companies', { method: 'GET' }, 'getCompanies');
-    if (Array.isArray(companies)) {
-      setItem(STORAGE_KEYS.COMPANIES, companies);
-      return companies;
-    }
-    return getItem(STORAGE_KEYS.COMPANIES);
+    const companies = await callApi('/companies', { method: 'GET' });
+    return Array.isArray(companies) ? companies : [];
   },
 
   getCompanyById: async (id) => {
-    return await callApi(`/companies/${encodeURIComponent(id)}`, { method: 'GET' }, 'getCompanies');
+    return await callApi(`/companies/${encodeURIComponent(id)}`, { method: 'GET' });
   },
 
   addCompany: async (companyData) => {
-    const newCompany = await callApi('/companies', { method: 'POST', body: companyData }, 'addCompany');
-    const companies = getItem(STORAGE_KEYS.COMPANIES);
-    const updated = [newCompany, ...companies.filter((c) => c.id !== newCompany.id)];
-    setItem(STORAGE_KEYS.COMPANIES, updated);
-    if (cachedInitialData) cachedInitialData.companies = updated;
+    const newCompany = await callApi('/companies', { method: 'POST', body: companyData });
+    if (cachedInitialData && Array.isArray(cachedInitialData.companies)) {
+      cachedInitialData.companies = [newCompany, ...cachedInitialData.companies.filter((c) => c.id !== newCompany.id)];
+    }
     return newCompany;
   },
 
   updateCompany: async (id, companyData) => {
-    const updatedCompany = await callApi(`/companies/${encodeURIComponent(id)}`, { method: 'PUT', body: companyData }, 'updateCompany');
-    const companies = getItem(STORAGE_KEYS.COMPANIES);
-    const updated = companies.map((c) => (c.id === id ? { ...c, ...updatedCompany } : c));
-    setItem(STORAGE_KEYS.COMPANIES, updated);
-    if (cachedInitialData) cachedInitialData.companies = updated;
+    const updatedCompany = await callApi(`/companies/${encodeURIComponent(id)}`, { method: 'PUT', body: companyData });
+    if (cachedInitialData && Array.isArray(cachedInitialData.companies)) {
+      cachedInitialData.companies = cachedInitialData.companies.map((c) => (c.id === id ? { ...c, ...updatedCompany } : c));
+    }
     return updatedCompany;
   },
 
   deleteCompany: async (id) => {
-    const res = await callApi(`/companies/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'deleteCompany');
-    const companies = getItem(STORAGE_KEYS.COMPANIES).filter((c) => c.id !== id);
-    setItem(STORAGE_KEYS.COMPANIES, companies);
-    if (cachedInitialData) cachedInitialData.companies = companies;
+    const res = await callApi(`/companies/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (cachedInitialData && Array.isArray(cachedInitialData.companies)) {
+      cachedInitialData.companies = cachedInitialData.companies.filter((c) => c.id !== id);
+    }
     return res || { id, deleted: true };
   },
 
   // ==================== WORKERS API ====================
   getWorkers: async () => {
-    const workers = await callApi('/workers', { method: 'GET' }, 'getWorkers');
-    if (Array.isArray(workers)) {
-      setItem(STORAGE_KEYS.WORKERS, workers);
-      return workers;
-    }
-    return getItem(STORAGE_KEYS.WORKERS);
+    const workers = await callApi('/workers', { method: 'GET' });
+    return Array.isArray(workers) ? workers : [];
   },
 
   getWorkerById: async (id) => {
-    return await callApi(`/workers/${encodeURIComponent(id)}`, { method: 'GET' }, 'getWorkers');
+    return await callApi(`/workers/${encodeURIComponent(id)}`, { method: 'GET' });
   },
 
   addWorker: async (workerData) => {
-    const newWorker = await callApi('/workers', { method: 'POST', body: workerData }, 'addWorker');
-    const workers = getItem(STORAGE_KEYS.WORKERS);
-    const updated = [newWorker, ...workers.filter((w) => w.id !== newWorker.id)];
-    setItem(STORAGE_KEYS.WORKERS, updated);
-    if (cachedInitialData) cachedInitialData.workers = updated;
+    const newWorker = await callApi('/workers', { method: 'POST', body: workerData });
+    if (cachedInitialData && Array.isArray(cachedInitialData.workers)) {
+      cachedInitialData.workers = [newWorker, ...cachedInitialData.workers.filter((w) => w.id !== newWorker.id)];
+    }
     return newWorker;
   },
 
   updateWorker: async (id, workerData) => {
-    const updatedWorker = await callApi(`/workers/${encodeURIComponent(id)}`, { method: 'PUT', body: workerData }, 'updateWorker');
-    const workers = getItem(STORAGE_KEYS.WORKERS);
-    const updated = workers.map((w) => (w.id === id ? { ...w, ...updatedWorker } : w));
-    setItem(STORAGE_KEYS.WORKERS, updated);
-    if (cachedInitialData) cachedInitialData.workers = updated;
+    const updatedWorker = await callApi(`/workers/${encodeURIComponent(id)}`, { method: 'PUT', body: workerData });
+    if (cachedInitialData && Array.isArray(cachedInitialData.workers)) {
+      cachedInitialData.workers = cachedInitialData.workers.map((w) => (w.id === id ? { ...w, ...updatedWorker } : w));
+    }
     return updatedWorker;
   },
 
   deleteWorker: async (id) => {
-    const res = await callApi(`/workers/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'deleteWorker');
-    const workers = getItem(STORAGE_KEYS.WORKERS).filter((w) => w.id !== id);
-    setItem(STORAGE_KEYS.WORKERS, workers);
-    if (cachedInitialData) cachedInitialData.workers = workers;
+    const res = await callApi(`/workers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (cachedInitialData && Array.isArray(cachedInitialData.workers)) {
+      cachedInitialData.workers = cachedInitialData.workers.filter((w) => w.id !== id);
+    }
     return res || { id, deleted: true };
   },
 
@@ -638,178 +566,162 @@ export const apiService = {
 
   // ==================== DIAMONDS & STATUSES API ====================
   getStatuses: async () => {
-    const statuses = await callApi('/statuses', { method: 'GET' }, 'getStatuses');
-    if (Array.isArray(statuses)) {
-      setItem(STORAGE_KEYS.STATUSES, statuses);
-      return statuses;
-    }
-    return getItem(STORAGE_KEYS.STATUSES);
+    const statuses = await callApi('/statuses', { method: 'GET' });
+    return Array.isArray(statuses) ? statuses : [];
   },
 
   getDiamonds: async (statusId = null) => {
     const path = statusId ? `/diamonds?statusId=${encodeURIComponent(statusId)}` : '/diamonds';
-    const diamonds = await callApi(path, { method: 'GET' }, 'getDiamonds');
-    if (Array.isArray(diamonds)) {
-      const normalized = diamonds.map(normalizeDiamond);
-      if (!statusId) setItem(STORAGE_KEYS.DIAMONDS, normalized);
-      return normalized;
+    const diamonds = await callApi(path, { method: 'GET' });
+    return Array.isArray(diamonds) ? diamonds.map(normalizeDiamond) : [];
+  },
+
+  getDiamondsPaged: async ({ page = 0, size = 50, status = '', companyId = '' } = {}) => {
+    const params = new URLSearchParams({ page: String(page), size: String(size) });
+    if (status) params.set('status', status);
+    if (companyId) params.set('companyId', companyId);
+    const pageData = await callApi(`/diamonds/paged?${params.toString()}`, { method: 'GET' });
+    if (pageData && Array.isArray(pageData.content)) {
+      return { ...pageData, content: pageData.content.map(normalizeDiamond) };
     }
-    return getItem(STORAGE_KEYS.DIAMONDS);
+    return pageData;
   },
 
   getDiamondByBarcode: async (barcode) => {
-    const d = await callApi(`/diamonds/barcode/${encodeURIComponent(barcode.trim())}`, { method: 'GET' }, 'getDiamonds');
+    const d = await callApi(`/diamonds/barcode/${encodeURIComponent(barcode.trim())}`, { method: 'GET' });
     return d ? normalizeDiamond(d) : null;
   },
 
   receiveDiamondsBatch: async ({ companyId, receivedDate, receivedBy, remarks, diamondsList, serialNo, batchTotalWeight }) => {
-    const created = await callApi(
-      '/diamonds/receive-batch',
-      {
-        method: 'POST',
-        body: { companyId, receivedDate, receivedBy, remarks, diamondsList, serialNo, batchTotalWeight },
-      },
-      'receiveDiamondsBatch'
-    );
+    const created = await callApi('/diamonds/receive-batch', {
+      method: 'POST',
+      body: { companyId, receivedDate, receivedBy, remarks, diamondsList, serialNo, batchTotalWeight },
+    });
     const createdList = (Array.isArray(created) ? created : [created]).map(normalizeDiamond);
-    const existing = getItem(STORAGE_KEYS.DIAMONDS);
-    const updated = [...createdList, ...existing];
-    setItem(STORAGE_KEYS.DIAMONDS, updated);
-    if (cachedInitialData) cachedInitialData.diamonds = updated;
+    if (cachedInitialData && Array.isArray(cachedInitialData.diamonds)) {
+      cachedInitialData.diamonds = [...createdList, ...cachedInitialData.diamonds];
+    }
     return createdList;
   },
 
   updateDiamond: async (diamondData) => {
-    const updatedRaw = await callApi('/diamonds', { method: 'PUT', body: diamondData }, 'updateDiamond');
+    const updatedRaw = await callApi('/diamonds', { method: 'PUT', body: diamondData });
     const updated = normalizeDiamond(updatedRaw);
-    const diamonds = getItem(STORAGE_KEYS.DIAMONDS);
-    const next = diamonds.map((d) => (d.id === updated.id || d.barcode === updated.barcode ? updated : d));
-    setItem(STORAGE_KEYS.DIAMONDS, next);
-    if (cachedInitialData) cachedInitialData.diamonds = next;
+    if (cachedInitialData && Array.isArray(cachedInitialData.diamonds)) {
+      cachedInitialData.diamonds = cachedInitialData.diamonds.map((d) =>
+        (d.id === updated.id || d.barcode === updated.barcode ? updated : d)
+      );
+    }
     return updated;
   },
 
   assignDiamond: async ({ diamondId, barcode, workerId, assignedBy }) => {
-    const res = await callApi(
-      '/diamonds/assign',
-      { method: 'POST', body: { diamondId, barcode, workerId, assignedBy } },
-      'assignDiamond'
-    );
+    const res = await callApi('/diamonds/assign', {
+      method: 'POST',
+      body: { diamondId, barcode, workerId, assignedBy },
+    });
     const assigned = normalizeDiamond((res && Array.isArray(res.diamonds) && res.diamonds[0]) ? res.diamonds[0] : res);
-    const diamonds = getItem(STORAGE_KEYS.DIAMONDS);
-    const next = diamonds.map((d) =>
-      (diamondId ? d.id === diamondId : d.barcode === barcode) ? { ...d, ...assigned } : d
-    );
-    setItem(STORAGE_KEYS.DIAMONDS, next);
-    if (cachedInitialData) cachedInitialData.diamonds = next;
+    if (cachedInitialData && Array.isArray(cachedInitialData.diamonds)) {
+      cachedInitialData.diamonds = cachedInitialData.diamonds.map((d) =>
+        (diamondId ? d.id === diamondId : d.barcode === barcode) ? { ...d, ...assigned } : d
+      );
+    }
     return assigned;
   },
 
   assignDiamondsBatch: async ({ diamondIds, barcodes, workerId, assignedBy }) => {
-    const res = await callApi(
-      '/diamonds/assign-batch',
-      { method: 'POST', body: { diamondIds, barcodes, workerId, assignedBy } },
-      'assignDiamondsBatch'
-    );
+    const res = await callApi('/diamonds/assign-batch', {
+      method: 'POST',
+      body: { diamondIds, barcodes, workerId, assignedBy },
+    });
     const idSet = new Set((diamondIds || []).map(String));
     const barcodeSet = new Set((barcodes || []).map((b) => String(b).trim().toUpperCase()));
-    const diamonds = getItem(STORAGE_KEYS.DIAMONDS).map((d) => {
-      const match = idSet.size > 0
-        ? idSet.has(String(d.id))
-        : barcodeSet.has(String(d.barcode || '').trim().toUpperCase());
-      return match
-        ? {
-            ...d,
-            assignedWorkerId: workerId,
-            assignedWorkerName: res.workerName || res.assignedWorkerName,
-            assignedDate: res.assignedDate || new Date().toISOString().split('T')[0],
-            status: 'ASSIGNED',
-          }
-        : d;
-    });
-    setItem(STORAGE_KEYS.DIAMONDS, diamonds);
-    if (cachedInitialData) cachedInitialData.diamonds = diamonds;
+    if (cachedInitialData && Array.isArray(cachedInitialData.diamonds)) {
+      cachedInitialData.diamonds = cachedInitialData.diamonds.map((d) => {
+        const match = idSet.size > 0
+          ? idSet.has(String(d.id))
+          : barcodeSet.has(String(d.barcode || '').trim().toUpperCase());
+        return match
+          ? {
+              ...d,
+              assignedWorkerId: workerId,
+              assignedWorkerName: res.workerName || res.assignedWorkerName,
+              assignedDate: res.assignedDate || normalizeLocalDate(new Date()),
+              status: 'ASSIGNED',
+            }
+          : d;
+      });
+    }
     return res;
   },
 
   startWork: async ({ diamondId, barcode, workerId, workerName }) => {
-    const updatedRaw = await callApi(
-      '/diamonds/start-work',
-      { method: 'POST', body: { diamondId, barcode, workerId, workerName } },
-      'startWork'
-    );
+    const updatedRaw = await callApi('/diamonds/start-work', {
+      method: 'POST',
+      body: { diamondId, barcode, workerId, workerName },
+    });
     const updated = normalizeDiamond(updatedRaw);
-    const diamonds = getItem(STORAGE_KEYS.DIAMONDS).map((d) =>
-      (d.id === updated.id || d.barcode === updated.barcode) ? { ...d, ...updated } : d
-    );
-    setItem(STORAGE_KEYS.DIAMONDS, diamonds);
-    if (cachedInitialData) cachedInitialData.diamonds = diamonds;
+    if (cachedInitialData && Array.isArray(cachedInitialData.diamonds)) {
+      cachedInitialData.diamonds = cachedInitialData.diamonds.map((d) =>
+        (d.id === updated.id || d.barcode === updated.barcode) ? { ...d, ...updated } : d
+      );
+    }
     return updated;
   },
 
   markWorkCompleted: async ({ diamondId, barcode, workerName }) => {
-    const updatedRaw = await callApi(
-      '/diamonds/complete-work',
-      { method: 'POST', body: { diamondId, barcode, workerName } },
-      'markWorkCompleted'
-    );
+    const updatedRaw = await callApi('/diamonds/complete-work', {
+      method: 'POST',
+      body: { diamondId, barcode, workerName },
+    });
     const updated = normalizeDiamond(updatedRaw);
-    const diamonds = getItem(STORAGE_KEYS.DIAMONDS).map((d) =>
-      (d.id === updated.id || d.barcode === updated.barcode) ? { ...d, ...updated } : d
-    );
-    setItem(STORAGE_KEYS.DIAMONDS, diamonds);
-    if (cachedInitialData) cachedInitialData.diamonds = diamonds;
+    if (cachedInitialData && Array.isArray(cachedInitialData.diamonds)) {
+      cachedInitialData.diamonds = cachedInitialData.diamonds.map((d) =>
+        (d.id === updated.id || d.barcode === updated.barcode) ? { ...d, ...updated } : d
+      );
+    }
     return updated;
   },
 
   depositDiamond: async ({ diamondId, barcode, workerName }) => {
-    const updatedRaw = await callApi(
-      '/diamonds/deposit',
-      { method: 'POST', body: { diamondId, barcode, workerName } },
-      'depositDiamond'
-    );
+    const updatedRaw = await callApi('/diamonds/deposit', {
+      method: 'POST',
+      body: { diamondId, barcode, workerName },
+    });
     const updated = normalizeDiamond(updatedRaw);
-    const diamonds = getItem(STORAGE_KEYS.DIAMONDS).map((d) =>
-      (d.id === updated.id || d.barcode === updated.barcode) ? { ...d, ...updated } : d
-    );
-    setItem(STORAGE_KEYS.DIAMONDS, diamonds);
-    if (cachedInitialData) cachedInitialData.diamonds = diamonds;
+    if (cachedInitialData && Array.isArray(cachedInitialData.diamonds)) {
+      cachedInitialData.diamonds = cachedInitialData.diamonds.map((d) =>
+        (d.id === updated.id || d.barcode === updated.barcode) ? { ...d, ...updated } : d
+      );
+    }
     return updated;
   },
 
   verifyDiamond: async ({ diamondId, barcode, targetWeight, actualWeight, isApproved, verifiedBy, remarks }) => {
-    const updatedRaw = await callApi(
-      '/diamonds/verify',
-      {
-        method: 'POST',
-        body: { diamondId, barcode, targetWeight, actualWeight, isApproved, verifiedBy, remarks },
-      },
-      'verifyDiamond'
-    );
+    const updatedRaw = await callApi('/diamonds/verify', {
+      method: 'POST',
+      body: { diamondId, barcode, targetWeight, actualWeight, isApproved, verifiedBy, remarks },
+    });
     const updated = normalizeDiamond(updatedRaw);
-    const diamonds = getItem(STORAGE_KEYS.DIAMONDS).map((d) =>
-      (d.id === updated.id || d.barcode === updated.barcode) ? { ...d, ...updated } : d
-    );
-    setItem(STORAGE_KEYS.DIAMONDS, diamonds);
-    if (cachedInitialData) cachedInitialData.diamonds = diamonds;
+    if (cachedInitialData && Array.isArray(cachedInitialData.diamonds)) {
+      cachedInitialData.diamonds = cachedInitialData.diamonds.map((d) =>
+        (d.id === updated.id || d.barcode === updated.barcode) ? { ...d, ...updated } : d
+      );
+    }
     return updated;
   },
 
   returnUnworkableDiamond: async ({ diamondId, barcode, returnedBy, remarks }) => {
-    const updatedRaw = await callApi(
-      '/diamonds/return-unworkable',
-      {
-        method: 'POST',
-        body: { diamondId, barcode, returnedBy, remarks },
-      },
-      'returnUnworkableDiamond'
-    );
+    const updatedRaw = await callApi('/diamonds/return-unworkable', {
+      method: 'POST',
+      body: { diamondId, barcode, returnedBy, remarks },
+    });
     const updated = normalizeDiamond(updatedRaw);
-    const diamonds = getItem(STORAGE_KEYS.DIAMONDS).map((d) =>
-      (d.id === updated.id || d.barcode === updated.barcode) ? { ...d, ...updated } : d
-    );
-    setItem(STORAGE_KEYS.DIAMONDS, diamonds);
-    if (cachedInitialData) cachedInitialData.diamonds = diamonds;
+    if (cachedInitialData && Array.isArray(cachedInitialData.diamonds)) {
+      cachedInitialData.diamonds = cachedInitialData.diamonds.map((d) =>
+        (d.id === updated.id || d.barcode === updated.barcode) ? { ...d, ...updated } : d
+      );
+    }
     return updated;
   },
 
@@ -936,14 +848,14 @@ export const apiService = {
             if (!isNaN(dt.getTime())) {
               cleanTime = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
             }
-          } catch (e) { }
+          } catch { }
         }
       }
       return { ...h, time: cleanTime };
     };
 
-    const histories = getItem(STORAGE_KEYS.HISTORIES);
-    const diamonds = getItem(STORAGE_KEYS.DIAMONDS);
+    const histories = cachedInitialData?.histories || [];
+    const diamonds = cachedInitialData?.diamonds || [];
     const cleanQuery = String(diamondIdOrBarcode || '').trim().toLowerCase();
 
     const diamond = diamondObj || diamonds.find(
@@ -953,7 +865,7 @@ export const apiService = {
     const targetBarcode = String(diamond?.barcode || diamondIdOrBarcode || '').trim().toLowerCase();
     const targetId = String(diamond?.id || '').trim().toLowerCase();
 
-    const localMatches = histories
+    const memMatches = histories
       .filter((h) => {
         const hBarcode = String(h.barcode || '').trim().toLowerCase();
         const hDiamondId = String(h.diamondId || '').trim().toLowerCase();
@@ -964,8 +876,8 @@ export const apiService = {
       .map(sanitizeHistoryItem)
       .sort((a, b) => new Date(a.date + ' ' + (a.time || '')) - new Date(b.date + ' ' + (b.time || '')));
 
-    if (localMatches.length > 0) {
-      return localMatches;
+    if (memMatches.length > 0) {
+      return memMatches;
     }
 
     if (diamond) {
@@ -973,6 +885,10 @@ export const apiService = {
     }
 
     return [];
+  },
+
+  getHistoriesPaged: async ({ page = 0, size = 50 } = {}) => {
+    return await callApi(`/histories/paged?page=${page}&size=${size}`, { method: 'GET' });
   },
 
   getDiamondHistory: async (diamondIdOrBarcode, diamondObj = null) => {
@@ -985,16 +901,9 @@ export const apiService = {
     try {
       const remoteData = await callApi(
         `/histories/diamond?query=${encodeURIComponent(diamondIdOrBarcode || '')}`,
-        { method: 'GET' },
-        'getHistory'
+        { method: 'GET' }
       );
       if (Array.isArray(remoteData) && remoteData.length > 0) {
-        const existing = getItem(STORAGE_KEYS.HISTORIES);
-        const existingIds = new Set(existing.map((h) => h.id));
-        remoteData.forEach((rh) => {
-          if (!existingIds.has(rh.id)) existing.push(rh);
-        });
-        setItem(STORAGE_KEYS.HISTORIES, existing);
         return remoteData;
       }
     } catch (e) {
@@ -1007,114 +916,95 @@ export const apiService = {
   // ==================== COMPANY SUBMISSION & DISPATCH API ====================
   getDispatches: async () => {
     try {
-      const dispatches = await callApi('/dispatches', { method: 'GET' }, 'getDispatches');
-      if (Array.isArray(dispatches)) {
-        setItem(STORAGE_KEYS.DISPATCHES, dispatches);
-        return dispatches;
-      }
+      const dispatches = await callApi('/dispatches', { method: 'GET' });
+      return Array.isArray(dispatches) ? dispatches : [];
     } catch (e) {
       console.warn('[DIVY Sync] Dispatches fetch notice:', e.message);
+      return cachedInitialData?.dispatches || [];
     }
-    return getItem(STORAGE_KEYS.DISPATCHES) || [];
   },
 
   submitDiamondsToCompany: async ({ companyId, diamondIds, barcodes, challanNo, dispatchDate, receiverName, remarks, dispatchedBy }) => {
-    const newDispatch = await callApi(
-      '/dispatches/submit',
-      {
-        method: 'POST',
-        body: { companyId, diamondIds, barcodes, challanNo, dispatchDate, receiverName, remarks, dispatchedBy },
-      },
-      'submitDiamondsToCompany'
-    );
-
-    const dispatches = getItem(STORAGE_KEYS.DISPATCHES) || [];
-    const updatedDispatches = [newDispatch, ...dispatches.filter((dp) => dp.id !== newDispatch.id)];
-    setItem(STORAGE_KEYS.DISPATCHES, updatedDispatches);
-
-    const idSet = new Set((diamondIds || []).map(String));
-    const barcodeSet = new Set((barcodes || []).map((b) => String(b).toUpperCase()));
-    const diamonds = getItem(STORAGE_KEYS.DIAMONDS).map((d) => {
-      const isTarget = idSet.size > 0
-        ? idSet.has(String(d.id))
-        : barcodeSet.has(String(d.barcode || '').toUpperCase());
-      return isTarget
-        ? {
-            ...d,
-            status: 'RETURNED',
-            dispatchedDate: newDispatch.dispatchDate,
-            challanNo: newDispatch.challanNo,
-            receiverName: newDispatch.receiverName,
-            dispatchRemarks: remarks || '',
-          }
-        : d;
+    const newDispatch = await callApi('/dispatches/submit', {
+      method: 'POST',
+      body: { companyId, diamondIds, barcodes, challanNo, dispatchDate, receiverName, remarks, dispatchedBy },
     });
-    setItem(STORAGE_KEYS.DIAMONDS, diamonds);
 
     if (cachedInitialData) {
-      cachedInitialData.diamonds = diamonds;
-      cachedInitialData.dispatches = updatedDispatches;
+      const dispatches = cachedInitialData.dispatches || [];
+      cachedInitialData.dispatches = [newDispatch, ...dispatches.filter((dp) => dp.id !== newDispatch.id)];
+
+      const idSet = new Set((diamondIds || []).map(String));
+      const barcodeSet = new Set((barcodes || []).map((b) => String(b).toUpperCase()));
+      cachedInitialData.diamonds = (cachedInitialData.diamonds || []).map((d) => {
+        const isTarget = idSet.size > 0
+          ? idSet.has(String(d.id))
+          : barcodeSet.has(String(d.barcode || '').toUpperCase());
+        return isTarget
+          ? {
+              ...d,
+              status: 'RETURNED',
+              dispatchedDate: newDispatch.dispatchDate,
+              challanNo: newDispatch.challanNo,
+              receiverName: newDispatch.receiverName,
+              dispatchRemarks: remarks || '',
+            }
+          : d;
+      });
     }
 
     return newDispatch;
   },
 
   // ==================== USER MANAGEMENT & AUTH ====================
-  clearAuthTokens: () => {
-    clearAuthTokens();
+  ensureCsrf: async () => {
+    return await ensureCsrfToken();
   },
 
-  logoutSession: () => {
-    const token = getSessionToken();
-    const portalToken = (() => {
-      try {
-        return sessionStorage.getItem(PORTAL_TOKEN_KEY) || '';
-      } catch {
-        return '';
-      }
-    })();
-
-    if (isRemoteApiEnabled()) {
-      [token, portalToken].filter((t, idx, arr) => t && arr.indexOf(t) === idx).forEach((t) => {
-        fetch(`${API_BASE_URL}/auth/logout`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${t}` },
-        }).catch(() => {});
-      });
-    }
-
-    clearAuthTokens();
-    apiService.clearCache();
+  getCurrentSession: async () => {
+    if (!isRemoteApiEnabled()) return null;
     try {
-      [
-        'divy_app_cache_v2',
-        STORAGE_KEYS.COMPANIES,
-        STORAGE_KEYS.WORKERS,
-        STORAGE_KEYS.DIAMONDS,
-        STORAGE_KEYS.STATUSES,
-        STORAGE_KEYS.HISTORIES,
-        STORAGE_KEYS.DISPATCHES,
-      ].forEach((k) => localStorage.removeItem(k));
+      const csrfToken = await ensureCsrfToken();
+      const res = await fetch(`${API_BASE_URL}/auth/me`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {},
+      });
+      if (!res.ok) return null;
+      const json = await res.json();
+      if (json && json.success && json.data && json.data.authenticated) {
+        return json.data.user || null;
+      }
+      return null;
     } catch {
-      // Ignore storage errors
+      return null;
     }
+  },
+
+  logoutSession: async () => {
+    if (isRemoteApiEnabled()) {
+      try {
+        const csrfToken = await ensureCsrfToken();
+        await fetch(`${API_BASE_URL}/auth/logout`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {},
+        });
+      } catch {
+        // Ignore network errors during logout cleanup
+      }
+    }
+    apiService.clearCache();
+    purgeLegacyBrowserStorage();
   },
 
   loginUser: async (username, password) => {
-    const res = await callApi('/auth/login', { method: 'POST', body: { username, password } }, 'loginUser');
-    if (res && res.success && res.sessionToken) {
-      try {
-        localStorage.setItem(TOKEN_STORAGE_KEY, res.sessionToken);
-      } catch {
-        // Ignore storage errors
-      }
-    }
-    return res;
+    return await callApi('/auth/login', { method: 'POST', body: { username, password } });
   },
 
   getUsers: async () => {
     try {
-      const users = await callApi('/users', { method: 'GET' }, 'getUsers');
+      const users = await callApi('/users', { method: 'GET' });
       return Array.isArray(users) ? users : [];
     } catch (err) {
       console.warn('[DIVY Auth] Failed to fetch users from database:', err);
@@ -1123,31 +1013,24 @@ export const apiService = {
   },
 
   createUser: async (userData) => {
-    return await callApi('/users', { method: 'POST', body: userData }, 'createUser');
+    return await callApi('/users', { method: 'POST', body: userData });
   },
 
   changeUserPassword: async (username, newPassword) => {
-    return await callApi('/users/password', { method: 'PUT', body: { username, newPassword } }, 'changeUserPassword');
+    return await callApi('/users/password', { method: 'PUT', body: { username, newPassword } });
   },
 
   changeUserId: async (oldUsername, newUsername) => {
-    return await callApi('/users/username', { method: 'PUT', body: { oldUsername, newUsername } }, 'changeUserId');
+    return await callApi('/users/username', { method: 'PUT', body: { oldUsername, newUsername } });
   },
 
   deleteUser: async (username) => {
-    return await callApi(`/users/${encodeURIComponent(username)}`, { method: 'DELETE' }, 'deleteUser');
+    return await callApi(`/users/${encodeURIComponent(username)}`, { method: 'DELETE' });
   },
 
   verifyAdminAccess: async (key) => {
     try {
-      const res = await callApi('/auth/verify-admin-access', { method: 'POST', body: { key } }, 'verifyAdminAccess');
-      if (res && res.success && res.sessionToken) {
-        try {
-          sessionStorage.setItem(PORTAL_TOKEN_KEY, res.sessionToken);
-        } catch {
-          // Ignore storage errors
-        }
-      }
+      const res = await callApi('/auth/verify-admin-access', { method: 'POST', body: { key } });
       return Boolean(res && res.success);
     } catch {
       return false;

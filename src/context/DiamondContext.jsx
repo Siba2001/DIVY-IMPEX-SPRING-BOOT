@@ -1,70 +1,26 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { apiService, STORAGE_KEYS, normalizeDiamond } from '../services/apiService';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiService } from '../services/apiService';
 import { useAuth } from './AuthContext';
 
 const DiamondContext = createContext();
 
-const CACHE_KEY = 'divy_app_cache_v2';
+export const INITIAL_DATA_QUERY_KEY = ['initialData'];
 
-const getInitialLocalCache = () => {
-  try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        return {
-          companies: parsed.companies || [],
-          workers: parsed.workers || [],
-          diamonds: (parsed.diamonds || []).map(normalizeDiamond),
-          histories: parsed.histories || []
-        };
-      }
-    }
-    // Fallback to storage keys
-    const c = JSON.parse(localStorage.getItem(STORAGE_KEYS.COMPANIES) || '[]');
-    const w = JSON.parse(localStorage.getItem(STORAGE_KEYS.WORKERS) || '[]');
-    const d = JSON.parse(localStorage.getItem(STORAGE_KEYS.DIAMONDS) || '[]').map(normalizeDiamond);
-    const h = JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORIES) || '[]');
-    return { companies: c, workers: w, diamonds: d, histories: h };
-  } catch (e) { }
-  return { companies: [], workers: [], diamonds: [], histories: [] };
-};
-
-const saveLocalCache = (companies, workers, diamonds, histories = []) => {
-  try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ companies, workers, diamonds, histories }));
-  } catch (e) { }
+const EMPTY_INITIAL_DATA = {
+  companies: [],
+  workers: [],
+  diamonds: [],
+  statuses: [],
+  histories: [],
+  dispatches: [],
 };
 
 export const DiamondProvider = ({ children }) => {
   const { isAuthenticated } = useAuth();
-  const initialCache = isAuthenticated
-    ? getInitialLocalCache()
-    : { companies: [], workers: [], diamonds: [], histories: [] };
-  const [companies, setCompanies] = useState(initialCache.companies);
-  const [workers, setWorkers] = useState(initialCache.workers);
-  const [diamonds, setDiamonds] = useState(initialCache.diamonds);
-  const [statuses, setStatuses] = useState(() => {
-    if (!isAuthenticated) return [];
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEYS.STATUSES) || '[]');
-    } catch (e) {
-      return [];
-    }
-  });
-  const [dispatches, setDispatches] = useState(() => {
-    if (!isAuthenticated) return [];
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEYS.DISPATCHES) || '[]');
-    } catch (e) {
-      return [];
-    }
-  });
+  const queryClient = useQueryClient();
 
-  const hasCachedData = initialCache.companies.length > 0 || initialCache.workers.length > 0 || initialCache.diamonds.length > 0;
-  const [loading, setLoading] = useState(isAuthenticated ? !hasCachedData : false);
   const [toastMessage, setToastMessage] = useState(null);
-  const [syncError, setSyncError] = useState(null);
   const toastTimerRef = useRef(null);
 
   const hideToast = useCallback(() => {
@@ -79,193 +35,145 @@ export const DiamondProvider = ({ children }) => {
     }, 4500);
   }, []);
 
-  // High performance SWR data loader
-  const loadData = useCallback(async (showLoading = false) => {
-    if (showLoading && !hasCachedData) setLoading(true);
-    try {
-      const initial = await apiService.getInitialData(showLoading);
-      if (initial._syncError) {
-        setSyncError(initial._syncError);
-      } else {
-        setSyncError(null);
-      }
-
-      const newCompanies = initial.companies || [];
-      const newWorkers = initial.workers || [];
-      const newDiamonds = initial.diamonds || [];
-      const newStatuses = initial.statuses || [];
-      const newHistories = initial.histories || [];
-
-      // Only overwrite local state if sync had no error OR returned real data
-      if (!initial._syncError || newCompanies.length > 0 || newWorkers.length > 0 || newDiamonds.length > 0) {
-        setCompanies(newCompanies);
-        setWorkers(newWorkers);
-        setDiamonds(newDiamonds);
-        if (newStatuses.length > 0) setStatuses(newStatuses);
-        if (newHistories.length > 0) {
-          try {
-            localStorage.setItem(STORAGE_KEYS.HISTORIES, JSON.stringify(newHistories));
-          } catch (e) { }
-        }
-        saveLocalCache(newCompanies, newWorkers, newDiamonds, newHistories);
-      }
-    } catch (err) {
-      console.warn('Sync notice:', err);
-      setSyncError(err.message || 'Error connecting to database');
-    } finally {
-      setLoading(false);
-    }
-  }, [hasCachedData]);
+  const {
+    data: queryData,
+    isLoading,
+    error: queryError,
+    refetch,
+  } = useQuery({
+    queryKey: INITIAL_DATA_QUERY_KEY,
+    queryFn: () => apiService.getInitialData(true),
+    enabled: isAuthenticated,
+    staleTime: 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+  });
 
   useEffect(() => {
     if (!isAuthenticated) {
-      setCompanies([]);
-      setWorkers([]);
-      setDiamonds([]);
-      setStatuses([]);
-      setDispatches([]);
-      setSyncError(null);
-      setLoading(false);
       apiService.clearCache();
-      try {
-        localStorage.removeItem(CACHE_KEY);
-        [
-          STORAGE_KEYS.COMPANIES,
-          STORAGE_KEYS.WORKERS,
-          STORAGE_KEYS.DIAMONDS,
-          STORAGE_KEYS.STATUSES,
-          STORAGE_KEYS.HISTORIES,
-          STORAGE_KEYS.DISPATCHES,
-        ].forEach((k) => localStorage.removeItem(k));
-      } catch (e) { }
-      return;
+      queryClient.removeQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     }
+  }, [isAuthenticated, queryClient]);
 
-    // Authenticated session: fetch latest operational data from Google Sheet
-    loadData(!hasCachedData);
-  }, [isAuthenticated, loadData, hasCachedData]);
+  const data = isAuthenticated && queryData ? queryData : EMPTY_INITIAL_DATA;
+  const companies = data.companies || [];
+  const workers = data.workers || [];
+  const diamonds = data.diamonds || [];
+  const statuses = data.statuses || [];
+  const dispatches = data.dispatches || [];
+  const loading = isAuthenticated ? isLoading : false;
+  const syncError = queryError ? (queryError.message || 'Error connecting to database') : (data._syncError || null);
 
-  // Listen for background remote sync updates from apiService
-  useEffect(() => {
-    const handleRemoteSync = (e) => {
-      const data = e.detail;
-      if (data) {
-        const cleanDiamonds = Array.isArray(data.diamonds) ? data.diamonds.map(normalizeDiamond) : [];
-        if (Array.isArray(data.companies)) setCompanies(data.companies);
-        if (Array.isArray(data.workers)) setWorkers(data.workers);
-        if (cleanDiamonds.length > 0) setDiamonds(cleanDiamonds);
-        if (Array.isArray(data.statuses) && data.statuses.length > 0) setStatuses(data.statuses);
-        saveLocalCache(
-          data.companies || [],
-          data.workers || [],
-          cleanDiamonds,
-          data.histories || []
-        );
-        setSyncError(null);
-      }
-    };
+  const loadData = useCallback(async () => {
+    if (!isAuthenticated) return;
+    apiService.clearCache();
+    await refetch();
+  }, [isAuthenticated, refetch]);
 
-    window.addEventListener('divy_remote_sync', handleRemoteSync);
-    return () => window.removeEventListener('divy_remote_sync', handleRemoteSync);
-  }, []);
+  const updateCache = useCallback((updater) => {
+    queryClient.setQueryData(INITIAL_DATA_QUERY_KEY, (prev) => {
+      const current = prev || EMPTY_INITIAL_DATA;
+      return updater(current);
+    });
+  }, [queryClient]);
 
-  // ==================== FAST OPTIMISTIC ACTIONS (0ms) ====================
+  // ==================== MUTATIONS WITH IN-MEMORY CACHE & INVALIDATION ====================
   const addCompany = async (companyData) => {
     const res = await apiService.addCompany(companyData);
-    setCompanies((prev) => {
-      const updated = [res, ...prev.filter((c) => c.id !== res.id)];
-      saveLocalCache(updated, workers, diamonds);
-      return updated;
-    });
+    updateCache((prev) => ({
+      ...prev,
+      companies: [res, ...(prev.companies || []).filter((c) => c.id !== res.id)],
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Company "${res.name}" added successfully!`);
     return res;
   };
 
   const updateCompany = async (id, companyData) => {
     const res = await apiService.updateCompany(id, companyData);
-    setCompanies((prev) => {
-      const updated = prev.map((c) => (c.id === id ? { ...c, ...res } : c));
-      saveLocalCache(updated, workers, diamonds);
-      return updated;
-    });
+    updateCache((prev) => ({
+      ...prev,
+      companies: (prev.companies || []).map((c) => (c.id === id ? { ...c, ...res } : c)),
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Company "${res.name || 'details'}" updated!`);
     return res;
   };
 
   const deleteCompany = async (id) => {
     await apiService.deleteCompany(id);
-    setCompanies((prev) => {
-      const updated = prev.filter((c) => c.id !== id);
-      saveLocalCache(updated, workers, diamonds);
-      return updated;
-    });
+    updateCache((prev) => ({
+      ...prev,
+      companies: (prev.companies || []).filter((c) => c.id !== id),
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast('Company removed successfully!', 'info');
   };
 
   const addWorker = async (workerData) => {
     const res = await apiService.addWorker(workerData);
-    setWorkers((prev) => {
-      const updated = [res, ...prev.filter((w) => w.id !== res.id)];
-      saveLocalCache(companies, updated, diamonds);
-      return updated;
-    });
+    updateCache((prev) => ({
+      ...prev,
+      workers: [res, ...(prev.workers || []).filter((w) => w.id !== res.id)],
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Worker "${res.name}" added!`);
     return res;
   };
 
   const updateWorker = async (id, workerData) => {
     const res = await apiService.updateWorker(id, workerData);
-    setWorkers((prev) => {
-      const updated = prev.map((w) => (w.id === id ? { ...w, ...res } : w));
-      saveLocalCache(companies, updated, diamonds);
-      return updated;
-    });
+    updateCache((prev) => ({
+      ...prev,
+      workers: (prev.workers || []).map((w) => (w.id === id ? { ...w, ...res } : w)),
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Worker "${res.name || 'details'}" updated!`);
     return res;
   };
 
   const deleteWorker = async (id) => {
     await apiService.deleteWorker(id);
-    setWorkers((prev) => {
-      const updated = prev.filter((w) => w.id !== id);
-      saveLocalCache(companies, updated, diamonds);
-      return updated;
-    });
+    updateCache((prev) => ({
+      ...prev,
+      workers: (prev.workers || []).filter((w) => w.id !== id),
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast('Worker removed successfully!', 'info');
   };
 
   const receiveBatch = async (batchData) => {
     const created = await apiService.receiveDiamondsBatch(batchData);
     const newItems = Array.isArray(created) ? created : [created];
-    setDiamonds((prev) => {
-      const updated = [...newItems, ...prev];
-      saveLocalCache(companies, workers, updated);
-      return updated;
-    });
+    updateCache((prev) => ({
+      ...prev,
+      diamonds: [...newItems, ...(prev.diamonds || [])],
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Successfully received batch of ${newItems.length} diamonds!`);
     return created;
   };
 
   const updateDiamond = async (diamondData) => {
     const updated = await apiService.updateDiamond(diamondData);
-    setDiamonds((prev) => {
-      const list = prev.map((d) => (d.id === updated.id || d.barcode === updated.barcode ? updated : d));
-      saveLocalCache(companies, workers, list);
-      return list;
-    });
+    updateCache((prev) => ({
+      ...prev,
+      diamonds: (prev.diamonds || []).map((d) => (d.id === updated.id || d.barcode === updated.barcode ? updated : d)),
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Diamond ${updated.barcode} updated successfully!`, 'success');
     return updated;
   };
 
   const assignWorker = async ({ diamondId, barcode, workerId, assignedBy }) => {
     const res = await apiService.assignDiamond({ diamondId, barcode, workerId, assignedBy });
-    setDiamonds((prev) => {
-      const updated = prev.map((d) =>
+    updateCache((prev) => ({
+      ...prev,
+      diamonds: (prev.diamonds || []).map((d) =>
         (diamondId ? d.id === diamondId : d.barcode === barcode) ? { ...d, ...res } : d
-      );
-      saveLocalCache(companies, workers, updated);
-      return updated;
-    });
+      ),
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Diamond ${res.barcode || barcode} assigned to ${res.assignedWorkerName}!`);
     return res;
   };
@@ -275,8 +183,9 @@ export const DiamondProvider = ({ children }) => {
     const idSet = new Set((diamondIds || []).map(String));
     const barcodeSet = new Set((barcodes || []).map((b) => String(b).trim().toUpperCase()));
 
-    setDiamonds((prev) => {
-      const updated = prev.map((d) => {
+    updateCache((prev) => ({
+      ...prev,
+      diamonds: (prev.diamonds || []).map((d) => {
         const isTarget = idSet.size > 0
           ? idSet.has(String(d.id))
           : barcodeSet.has(String(d.barcode || '').trim().toUpperCase());
@@ -286,62 +195,61 @@ export const DiamondProvider = ({ children }) => {
               ...d,
               assignedWorkerId: workerId,
               assignedWorkerName: res.workerName,
-              assignedDate: new Date().toISOString().split('T')[0],
-              status: 'ASSIGNED'
+              assignedDate: res.assignedDate || new Date().toISOString().split('T')[0],
+              status: 'ASSIGNED',
             }
           : d;
-      });
-      saveLocalCache(companies, workers, updated);
-      return updated;
-    });
+      }),
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Successfully assigned ${res.assignedCount} diamonds to ${res.workerName}!`, 'success');
     return res;
   };
 
   const startWorkerWork = async ({ barcode, workerId }) => {
     const res = await apiService.startWork({ barcode, workerId });
-    setDiamonds((prev) => {
-      const updated = prev.map((d) => (d.barcode === barcode ? { ...d, ...res } : d));
-      saveLocalCache(companies, workers, updated);
-      return updated;
-    });
+    updateCache((prev) => ({
+      ...prev,
+      diamonds: (prev.diamonds || []).map((d) => (d.barcode === barcode ? { ...d, ...res } : d)),
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Work started on diamond ${barcode}`);
     return res;
   };
 
   const markWorkCompleted = async ({ barcode, workerName }) => {
     const res = await apiService.markWorkCompleted({ barcode, workerName });
-    setDiamonds((prev) => {
-      const updated = prev.map((d) => (d.barcode === barcode ? { ...d, ...res } : d));
-      saveLocalCache(companies, workers, updated);
-      return updated;
-    });
+    updateCache((prev) => ({
+      ...prev,
+      diamonds: (prev.diamonds || []).map((d) => (d.barcode === barcode ? { ...d, ...res } : d)),
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Diamond ${barcode} marked WORK COMPLETED!`);
     return res;
   };
 
   const depositDiamond = async ({ barcode, workerName }) => {
     const res = await apiService.depositDiamond({ barcode, workerName });
-    setDiamonds((prev) => {
-      const updated = prev.map((d) => (d.barcode === barcode ? { ...d, ...res } : d));
-      saveLocalCache(companies, workers, updated);
-      return updated;
-    });
+    updateCache((prev) => ({
+      ...prev,
+      diamonds: (prev.diamonds || []).map((d) => (d.barcode === barcode ? { ...d, ...res } : d)),
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Diamond ${barcode} deposited for QC verification!`);
     return res;
   };
 
   const verifyDiamond = async (verifyPayload) => {
     const res = await apiService.verifyDiamond(verifyPayload);
-    setDiamonds((prev) => {
-      const updated = prev.map((d) =>
+    updateCache((prev) => ({
+      ...prev,
+      diamonds: (prev.diamonds || []).map((d) =>
         (verifyPayload.diamondId ? d.id === verifyPayload.diamondId : d.barcode === verifyPayload.barcode)
           ? { ...d, ...res }
           : d
-      );
-      saveLocalCache(companies, workers, updated);
-      return updated;
-    });
+      ),
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     if (verifyPayload.isApproved) {
       showToast(`Diamond ${verifyPayload.barcode} verified & COMPLETED!`, 'success');
     } else {
@@ -352,15 +260,15 @@ export const DiamondProvider = ({ children }) => {
 
   const returnUnworkableDiamond = async (returnPayload) => {
     const res = await apiService.returnUnworkableDiamond(returnPayload);
-    setDiamonds((prev) => {
-      const updated = prev.map((d) =>
+    updateCache((prev) => ({
+      ...prev,
+      diamonds: (prev.diamonds || []).map((d) =>
         (returnPayload.diamondId ? d.id === returnPayload.diamondId : d.barcode === returnPayload.barcode)
           ? { ...d, ...res }
           : d
-      );
-      saveLocalCache(companies, workers, updated);
-      return updated;
-    });
+      ),
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Diamond ${returnPayload.barcode} marked as WORKER RETURN!`, 'warning');
     return res;
   };
@@ -370,37 +278,33 @@ export const DiamondProvider = ({ children }) => {
     const idSet = new Set((submissionPayload.diamondIds || []).map(String));
     const barcodeSet = new Set((submissionPayload.barcodes || []).map((b) => String(b).toUpperCase()));
 
-    setDiamonds((prev) => {
-      const updated = prev.map((d) => {
+    updateCache((prev) => ({
+      ...prev,
+      diamonds: (prev.diamonds || []).map((d) => {
         const isTarget = idSet.size > 0
           ? idSet.has(String(d.id))
           : barcodeSet.has(String(d.barcode || '').toUpperCase());
 
         return isTarget
           ? {
-            ...d,
-            status: 'RETURNED',
-            dispatchedDate: dispatchRecord.dispatchDate,
-            challanNo: dispatchRecord.challanNo,
-            receiverName: dispatchRecord.receiverName
-          }
+              ...d,
+              status: 'RETURNED',
+              dispatchedDate: dispatchRecord.dispatchDate,
+              challanNo: dispatchRecord.challanNo,
+              receiverName: dispatchRecord.receiverName,
+            }
           : d;
-      });
-      saveLocalCache(companies, workers, updated);
-      return updated;
-    });
-
-    setDispatches((prev) => [dispatchRecord, ...prev.filter((dp) => dp.id !== dispatchRecord.id)]);
+      }),
+      dispatches: [dispatchRecord, ...(prev.dispatches || []).filter((dp) => dp.id !== dispatchRecord.id)],
+    }));
+    queryClient.invalidateQueries({ queryKey: INITIAL_DATA_QUERY_KEY });
     showToast(`Successfully returned ${dispatchRecord.diamondsCount} diamonds to ${dispatchRecord.companyName}!`, 'success');
     return dispatchRecord;
   };
 
   const resetAllData = async () => {
     await apiService.resetDataToDefault();
-    setCompanies([]);
-    setWorkers([]);
-    setDiamonds([]);
-    saveLocalCache([], [], []);
+    queryClient.setQueryData(INITIAL_DATA_QUERY_KEY, EMPTY_INITIAL_DATA);
     showToast('Clean state restored successfully!', 'info');
   };
 
@@ -426,9 +330,9 @@ export const DiamondProvider = ({ children }) => {
 
     return {
       totalCompanies,
-      totalDiamonds, // Total All-Time Inward Received (excludes unworked worker returns)
-      activeInFactory, // Current Active Balance In Factory
-      submitted, // Submitted / Returned Back to Company
+      totalDiamonds,
+      activeInFactory,
+      submitted,
       todaysReceived,
       pending,
       inProduction,

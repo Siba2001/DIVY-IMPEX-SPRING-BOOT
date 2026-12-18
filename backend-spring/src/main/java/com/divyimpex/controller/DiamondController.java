@@ -6,6 +6,7 @@ import com.divyimpex.security.UserPrincipal;
 import com.divyimpex.service.DiamondService;
 import java.util.List;
 import java.util.Map;
+import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,6 +39,15 @@ public class DiamondController {
             return ApiResponse.ok(diamondService.getByStatus(status));
         }
         return ApiResponse.ok(diamondService.getAll());
+    }
+
+    @GetMapping("/paged")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERVISOR', 'WORKER')")
+    public ApiResponse<Page<Diamond>> getPaged(@RequestParam(defaultValue = "0") int page,
+                                               @RequestParam(defaultValue = "50") int size,
+                                               @RequestParam(required = false) String status,
+                                               @RequestParam(required = false) String companyId) {
+        return ApiResponse.ok(diamondService.getPaged(page, size, status, companyId));
     }
 
     @GetMapping("/barcode/{barcode}")

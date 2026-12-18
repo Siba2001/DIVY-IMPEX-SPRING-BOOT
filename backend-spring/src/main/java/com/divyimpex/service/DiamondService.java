@@ -27,6 +27,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -80,6 +84,19 @@ public class DiamondService {
 
     public List<Diamond> getByStatus(String status) {
         return diamondRepository.findByStatusIgnoreCase(status.trim());
+    }
+
+    public Page<Diamond> getPaged(int page, int size, String status, String companyId) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(200, Math.max(1, size));
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "receivedDate").and(Sort.by(Sort.Direction.DESC, "id")));
+        if (status != null && !status.isBlank()) {
+            return diamondRepository.findByStatusIgnoreCase(status.trim(), pageable);
+        }
+        if (companyId != null && !companyId.isBlank()) {
+            return diamondRepository.findByCompanyId(companyId.trim(), pageable);
+        }
+        return diamondRepository.findAll(pageable);
     }
 
     public Diamond getByBarcode(String barcode) {
@@ -348,6 +365,10 @@ public class DiamondService {
     }
 
     private void applyAssignment(Diamond d, Worker worker, String assignedBy, DateTimeUtil.FormattedTime timeInfo) {
+        String currentStatus = d.getStatus() != null ? d.getStatus().trim().toUpperCase(Locale.ROOT) : "RECEIVED";
+        if (!"RECEIVED".equals(currentStatus) && !"REWORK".equals(currentStatus)) {
+            throw new IllegalStateException("Diamond " + d.getBarcode() + " is already " + currentStatus + " and cannot be assigned again.");
+        }
         d.setAssignedWorkerId(worker.getId());
         d.setAssignedWorkerName(worker.getName());
         d.setAssignedDate(timeInfo.isoDate());
